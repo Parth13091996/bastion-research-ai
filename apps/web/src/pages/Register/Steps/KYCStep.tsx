@@ -221,11 +221,20 @@ const KYCStep: React.FC<KYCStepProps> = ({
         panVerification: verification,
         status: "onboarded",
         role: formData.role,
-        plan_id: formData.selectedPlan
-          ? Number(formData.selectedPlan)
-          : (typeof window !== "undefined" && localStorage.getItem("selectedPlan")
-            ? Number(localStorage.getItem("selectedPlan"))
-            : undefined),
+        plan_id: (() => {
+          const raw =
+            formData.selectedPlan ||
+            (typeof window !== "undefined"
+              ? localStorage.getItem("selectedPlan")
+              : null);
+          if (!raw) return undefined;
+          const num = Number(raw);
+          if (!isNaN(num) && num > 0) return num;
+          if (raw === "core") return 2;
+          if (raw === "core_annual") return 3;
+          if (raw === "freemium") return 1;
+          return undefined;
+        })(),
         onboarding_session_id: formData.onboardingSessionId,
       } as any);
       if ((startRes as any)?.token && typeof window !== "undefined") {

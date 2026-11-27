@@ -24,22 +24,53 @@ const PaymentStep: React.FC<PaymentStepProps> = ({
   const { user, refetchUser } = useAuth();
   const navigate = useNavigate();
 
+  const storedPlan =
+    typeof window !== "undefined" ? localStorage.getItem("selectedPlan") : null;
+  const storedPlanCode =
+    typeof window !== "undefined" ? localStorage.getItem("selectedPlanCode") : null;
+
   const activePlanCode =
+    (selectedPlan && selectedPlan !== "1" && selectedPlan !== "freemium"
+      ? selectedPlan
+      : null) ||
+    (formData?.selectedPlan &&
+    formData?.selectedPlan !== "1" &&
+    formData?.selectedPlan !== "freemium"
+      ? formData?.selectedPlan
+      : null) ||
+    (storedPlanCode && storedPlanCode !== "freemium"
+      ? storedPlanCode
+      : null) ||
+    (storedPlan && storedPlan !== "1" && storedPlan !== "freemium"
+      ? storedPlan
+      : null) ||
     selectedPlan ||
     formData?.selectedPlan ||
-    (typeof window !== "undefined" ? localStorage.getItem("selectedPlan") : null) ||
+    storedPlan ||
     (user?.plan_id ? String(user.plan_id) : null);
 
   const selectedPlanDetails =
     plans.find(
       (p) =>
-        p.code === activePlanCode ||
-        p.plan_code === activePlanCode ||
-        String(p.code) === String(activePlanCode)
+        (p.code === activePlanCode ||
+          p.plan_code === activePlanCode ||
+          String(p.code) === String(activePlanCode)) &&
+        Number(p.amount) > 0
     ) ||
+    (activePlanCode && activePlanCode !== "1" && activePlanCode !== "freemium"
+      ? plans.find(
+          (p) =>
+            p.code === activePlanCode ||
+            p.plan_code === activePlanCode ||
+            String(p.code) === String(activePlanCode)
+        )
+      : null) ||
     plans.find((p) => p.plan_code === "core_annual") ||
+    plans.find((p) => p.plan_code === "core") ||
     plans.find((p) => p.code === "3") ||
-    plans.find((p) => Number(p.amount) > 0);
+    plans.find((p) => p.code === "2") ||
+    plans.find((p) => Number(p.amount) > 0) ||
+    plans[0];
 
   // Coupon state
   const [couponCode, setCouponCode] = useState("");

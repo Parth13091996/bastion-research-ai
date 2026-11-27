@@ -178,7 +178,17 @@ const PlansStep: React.FC<PlansStepProps> = ({
                     ? "border-red-500 ring-2 ring-red-500/20"
                     : "border-gray-200 hover:border-red-300"
                     }`}
-                  onClick={() => updateFormData("selectedPlan", plan.code)}
+                  onClick={() => {
+                    updateFormData("selectedPlan", plan.code);
+                    if (typeof window !== "undefined") {
+                      try {
+                        localStorage.setItem("selectedPlan", String(plan.code || plan.plan_id || ""));
+                        if (plan.plan_code) {
+                          localStorage.setItem("selectedPlanCode", String(plan.plan_code));
+                        }
+                      } catch {}
+                    }
+                  }}
                 >
                   {isPopular && (
                     <div className="absolute -top-2 right-3 inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-xs font-medium">

@@ -112,29 +112,51 @@ const SignUpForm: React.FC<SignUpFormProps> = ({ isOpen, onClose, initialPlanCod
 
     // Prefill common user details when resuming.
     if (isPending || shouldResumeOnboarding || agreementSigned) {
-      setFormData((prev) => ({
-        ...prev,
-        selectedPlan:
+      setFormData((prev) => {
+        const storedPlan =
+          typeof window !== "undefined" ? localStorage.getItem("selectedPlan") : null;
+        const validStoredPlan =
+          storedPlan && storedPlan !== "1" && storedPlan !== "freemium"
+            ? storedPlan
+            : null;
+        const currentSelected =
+          prev.selectedPlan && prev.selectedPlan !== "1" && prev.selectedPlan !== "freemium"
+            ? prev.selectedPlan
+            : null;
+        const userPaidPlan =
+          user?.plan_id && String(user.plan_id) !== "1"
+            ? String(user.plan_id)
+            : null;
+
+        const effectivePlan =
+          currentSelected ||
+          validStoredPlan ||
+          userPaidPlan ||
           prev.selectedPlan ||
-          (typeof window !== "undefined" ? localStorage.getItem("selectedPlan") : null) ||
+          storedPlan ||
           (user?.plan_id ? String(user.plan_id) : "") ||
-          "",
-        firstName: prev.firstName || user?.first_name || "",
-        lastName: prev.lastName || user?.last_name || "",
-        phone: prev.phone || user?.phone || "",
-        email: prev.email || user?.email || "",
-        address1: prev.address1 || user?.address_1 || "",
-        address2: prev.address2 || user?.address_2 || "",
-        state: prev.state || user?.state || "",
-        city: prev.city || user?.city || "",
-        pinCode: prev.pinCode || user?.pin_code || "",
-        dateOfBirth: prev.dateOfBirth || user?.date_of_birth || "",
-        company: prev.company || user?.company || "",
-        panCard: prev.panCard || user?.pan_card_number || "",
-        panVerification:
-          prev.panVerification ||
-          ((user as any)?.pan_verification_metadata || (user?.pan_card_number ? { valid: true } : null)),
-      }));
+          "";
+
+        return {
+          ...prev,
+          selectedPlan: effectivePlan,
+          firstName: prev.firstName || user?.first_name || "",
+          lastName: prev.lastName || user?.last_name || "",
+          phone: prev.phone || user?.phone || "",
+          email: prev.email || user?.email || "",
+          address1: prev.address1 || user?.address_1 || "",
+          address2: prev.address2 || user?.address_2 || "",
+          state: prev.state || user?.state || "",
+          city: prev.city || user?.city || "",
+          pinCode: prev.pinCode || user?.pin_code || "",
+          dateOfBirth: prev.dateOfBirth || user?.date_of_birth || "",
+          company: prev.company || user?.company || "",
+          panCard: prev.panCard || user?.pan_card_number || "",
+          panVerification:
+            prev.panVerification ||
+            ((user as any)?.pan_verification_metadata || (user?.pan_card_number ? { valid: true } : null)),
+        };
+      });
     }
 
     if (isPending) {
