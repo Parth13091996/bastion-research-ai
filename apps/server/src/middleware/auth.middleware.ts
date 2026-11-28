@@ -107,8 +107,20 @@ export const protect = async (
   }
 };
 
+const BLOCKED_STATUSES = new Set(["inactive", "suspended", "blocked", "disabled"]);
+
+const isAllowedAdmin = (user: any) =>
+  Boolean(user && user.role === "admin" && !BLOCKED_STATUSES.has(user.status));
+
+const isAllowedStaff = (user: any) =>
+  Boolean(
+    user &&
+    !BLOCKED_STATUSES.has(user.status) &&
+    (user.role === "admin" || (user.role === "employee" && user.status === "active"))
+  );
+
 export const admin = (req: AuthRequest, res: Response, next: NextFunction) => {
-  if (req.user && req.user.role === "admin" && req.user.status === "active") {
+  if (isAllowedAdmin(req.user)) {
     next();
   } else {
     res.status(401).json({ message: "Not authorized as an administrator" });
@@ -116,7 +128,7 @@ export const admin = (req: AuthRequest, res: Response, next: NextFunction) => {
 };
 
 export const staff = (req: AuthRequest, res: Response, next: NextFunction) => {
-  if (req.user?.status === "active" && (req.user.role === "admin" || req.user.role === "employee")) {
+  if (isAllowedStaff(req.user)) {
     next();
   } else {
     res.status(401).json({ message: "Not authorized" });
@@ -130,7 +142,7 @@ export const requireSectionEdit =
         return res.status(401).json({ message: "Not authorized" });
       }
 
-      if (req.user.role === "admin" && req.user.status === "active") {
+      if (isAllowedAdmin(req.user)) {
         return next();
       }
 
