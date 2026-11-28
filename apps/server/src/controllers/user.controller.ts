@@ -384,7 +384,10 @@ export const updateUser = async (req: Request, res: Response) => {
   }
 
   const actor = (req as any).user;
-  const isStaff = actor?.status === 'active' && ['admin', 'employee'].includes(actor?.role);
+  const isBlocked = ["inactive", "suspended", "blocked", "disabled"].includes(actor?.status);
+  const isStaff =
+    !isBlocked &&
+    (actor?.role === 'admin' || (actor?.role === 'employee' && actor?.status === 'active'));
   if (!isStaff && actor?.id !== id) return res.status(403).json({ error: 'Not authorized for this account' });
   const protectedFields = ['role', 'plan_id', 'subscription_start_date', 'subscription_end_date'];
   if (!isStaff && protectedFields.some(key => Object.prototype.hasOwnProperty.call(req.body, key))) return res.status(403).json({ error: 'Only staff may change subscription fields.' });
@@ -394,7 +397,7 @@ export const updateUser = async (req: Request, res: Response) => {
     if (error || !documents?.length) return res.status(403).json({ error: 'A signed agreement is required.' });
   }
   // The full update schema (all updatable fields as in EditMemberModal)
-  if (!isStaff && actor.status === 'active' && req.body.status === 'agreement_signed') delete req.body.status;
+  if (!isStaff && actor?.status === 'active' && req.body.status === 'agreement_signed') delete req.body.status;
   const updatableFields: (keyof typeof req.body)[] = [
     "username",
     "email",
