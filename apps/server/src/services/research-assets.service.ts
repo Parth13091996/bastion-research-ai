@@ -157,7 +157,9 @@ export async function getResearchAsset(req: Request, res: Response) {
     }
     if (
       parts[parts.length - 1] === 'video' &&
-      /^https:\/\/(?:www\.)?(?:youtube\.com|youtu\.be|loom\.com)\//.test(value)
+      /^https:\/\/(?:(?:www\.)?(?:youtube\.com|youtu\.be|loom\.com|vimeo\.com)|player\.vimeo\.com)\//.test(
+        value,
+      )
     )
       return res.redirect(302, value);
     return res.status(400).json({ message: 'Unsupported resource location' });

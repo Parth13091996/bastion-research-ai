@@ -205,13 +205,11 @@ const ContentViewer: React.FC<ContentViewerProps> = ({ type, api, onBack }) => {
               (type === "webinar" || type === "podcast") && (
                 <div className={" " + (content.footer_content ? "mb-6" : "")}>
                   <h2 className="text-2xl font-semibold mb-4">Video</h2>
-                  <div
-                    className="aspect-video rounded-lg overflow-hidden"
-                    style={{ background: videoUrlWithEmbed(content.video_url) }}
-                  >
+                  <div className="aspect-video rounded-lg overflow-hidden bg-black">
                     <iframe
                       src={videoUrlWithEmbed(content.video_url)}
                       className="w-full h-full"
+                      allow="autoplay; fullscreen; picture-in-picture"
                       allowFullScreen
                       title={content.title}
                     />

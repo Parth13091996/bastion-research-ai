@@ -1,5 +1,6 @@
 import { protectResearchLinks } from '../services/research-assets.service';
 import { requestAccess } from '../services/premium-access.service';
+import { normalizeVideoUrl } from '../services/video-url.service';
 import { Request, Response } from "express";
 import { supabase } from "../supabase";
 
@@ -15,7 +16,7 @@ export async function createWebinar(req: Request, res: Response) {
       .from("webinars")
       .insert({
         title,
-        video_url: video_url ?? null,
+        video_url: normalizeVideoUrl(video_url),
         is_premium,
         contents: contents ?? null,
       })
@@ -54,7 +55,7 @@ export async function createPodcast(req: Request, res: Response) {
       .insert({
         title,
         contents: contents ?? null,
-        video_url: video_url ?? null,
+        video_url: normalizeVideoUrl(video_url),
       })
       .select("*")
       .single();
@@ -113,7 +114,7 @@ export async function updateWebinar(req: Request, res: Response) {
       .from("webinars")
       .update({
         title,
-        video_url: video_url ?? null,
+        video_url: normalizeVideoUrl(video_url),
         is_premium,
         contents: contents ?? null,
       })
@@ -178,7 +179,7 @@ export async function updatePodcast(req: Request, res: Response) {
       .update({
         title,
         contents: contents ?? null,
-        video_url: video_url ?? null,
+        video_url: normalizeVideoUrl(video_url),
       })
       .eq("id", id)
       .select("*")
