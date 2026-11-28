@@ -131,6 +131,36 @@ const EditMemberModal = () => {
 
   const selectedRole = watch("role");
   const selectedEndDate = watch("subscription_end_date");
+  const selectedPlanId = watch("plan_id");
+  const selectedStartDate = watch("subscription_start_date");
+
+  useEffect(() => {
+    if (selectedRole !== "core_subscriber") return;
+
+    // Auto-populate a valid CORE plan and dates when admin switches role to core_subscriber
+    const currentPlan = String(selectedPlanId || "");
+    const effectivePlanId =
+      currentPlan === "2" || currentPlan === "3" ? currentPlan : "3";
+    if (currentPlan !== effectivePlanId) {
+      setValue("plan_id", effectivePlanId);
+    }
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const startStr = selectedStartDate || todayStr;
+    if (!selectedStartDate) {
+      setValue("subscription_start_date", startStr);
+    }
+
+    if (!selectedEndDate) {
+      const start = new Date(`${startStr}T00:00:00Z`);
+      if (!isNaN(start.getTime())) {
+        const months = effectivePlanId === "2" ? 3 : 12;
+        start.setUTCMonth(start.getUTCMonth() + months);
+        setValue("subscription_end_date", start.toISOString().slice(0, 10));
+      }
+    }
+  }, [selectedRole, selectedPlanId, selectedStartDate, selectedEndDate, setValue]);
+
   useEffect(() => {
     if (selectedRole !== "core_subscriber" && selectedRole !== "ex_core_subscriber") return;
     const syncRole = () => {
