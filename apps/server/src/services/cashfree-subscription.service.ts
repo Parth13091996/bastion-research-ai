@@ -1,4 +1,4 @@
-import { accessForUser, coreIntroConsumed } from './premium-access.service';
+import { accessForUser, coreIntroConsumed, hasPremiumAccess } from './premium-access.service';
 import { supabase } from "../supabase";
 
 // export const getUserSubscriptionService = async (userId: string) => {
@@ -88,8 +88,11 @@ export const getUserSubscriptionService = async (userId: string) => {
   const lastAttemptPayment = lastAttemptResult?.data as any | null;
   const lastSuccessPayment = lastSuccessResult?.data as any | null;
 
-  // The active paid plan comes from a verified successful payment or the user's active plan record
+  const hasDirectCoreAccess = hasPremiumAccess(user, user?.membership_plans);
+
+  // The active paid plan comes from an active CORE assignment, a verified successful payment, or the user's active plan record
   const effectivePlan =
+    (hasDirectCoreAccess && user?.membership_plans) ||
     (lastSuccessPayment && lastSuccessPayment.membership_plans) ||
     (user?.status === "active" ? user?.membership_plans : null) ||
     null;
@@ -108,16 +111,18 @@ export const getUserSubscriptionService = async (userId: string) => {
   );
 
   // Authoritative entitlement check:
-  // A user is premium ONLY IF:
-  // 1. User status is 'active' (never 'onboarded', 'agreement_signed', or 'payment_pending')
+  // A user is premium if:
+  // 1. User status is 'active'
   // 2. The plan is a paid plan (not 'freemium')
-  // 3. User has a verified successful payment (lastSuccessPayment != null)
-  //    (or if admin/employee: staff role override)
+  // 3. Either:
+  //    - staff role override (admin/employee),
+  //    - active CORE subscription granted on user record (hasDirectCoreAccess), or
+  //    - verified successful payment with valid dates
   const isStaff = user?.role === "admin" || user?.role === "employee";
   const isPremium = Boolean(
     user?.status === "active" &&
     isPaidPlan &&
-    (isStaff || (lastSuccessPayment != null && hasValidDates))
+    (isStaff || hasDirectCoreAccess || (lastSuccessPayment != null && hasValidDates))
   );
 
   const currentPlan: string = isPremium && effectivePlan?.plan_code

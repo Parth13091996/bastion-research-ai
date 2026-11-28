@@ -3,6 +3,12 @@ import bcrypt from "bcryptjs";
 import sendEmail, { getResolvedSmtpFromAddress } from "../utils/email";
 import { supabase } from "../supabase";
 import { config } from "../utils/config";
+import {
+  CORE_ANNUAL_PLAN_ID,
+  CORE_INTRO_PLAN_ID,
+  addMonths,
+  indiaToday,
+} from "../services/premium-access.service";
 
 // Utility to safely normalize a date string (returns yyyy-mm-dd, or null)
 const normalizeDate = (value: any) => {
@@ -517,6 +523,47 @@ export const updateUser = async (req: Request, res: Response) => {
   }
 
   try {
+    // When staff assigns core_subscriber without explicit plan_id/dates, ensure valid CORE defaults
+    if (isStaff && updatePayload.role === "core_subscriber") {
+      const { data: existingUser } = await supabase
+        .from("users")
+        .select("plan_id, subscription_start_date, subscription_end_date, status")
+        .eq("id", id)
+        .maybeSingle();
+
+      const approvedIds = new Set([CORE_INTRO_PLAN_ID, CORE_ANNUAL_PLAN_ID]);
+      const requestedPlanId = Number(updatePayload.plan_id);
+      const existingPlanId = Number(existingUser?.plan_id);
+
+      if (!approvedIds.has(requestedPlanId)) {
+        updatePayload.plan_id = approvedIds.has(existingPlanId)
+          ? existingPlanId
+          : CORE_ANNUAL_PLAN_ID;
+      }
+
+      const effectivePlanId = Number(updatePayload.plan_id);
+      const durationMonths = effectivePlanId === CORE_INTRO_PLAN_ID ? 3 : 12;
+
+      const startDate =
+        updatePayload.subscription_start_date ||
+        (existingUser?.subscription_start_date
+          ? String(existingUser.subscription_start_date).slice(0, 10)
+          : null) ||
+        indiaToday();
+
+      if (!updatePayload.subscription_start_date && !existingUser?.subscription_start_date) {
+        updatePayload.subscription_start_date = startDate;
+      }
+
+      if (!updatePayload.subscription_end_date && !existingUser?.subscription_end_date) {
+        updatePayload.subscription_end_date = addMonths(String(startDate).slice(0, 10), durationMonths);
+      }
+
+      if (!("status" in updatePayload) && existingUser?.status !== "active") {
+        updatePayload.status = "active";
+      }
+    }
+
     // Null normalization for optional fields
     if (
       "address_2" in updatePayload &&
