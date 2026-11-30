@@ -25,6 +25,8 @@ type Settings = {
   /** Stored as yyyy-MM-dd / HH:mm; applied on subscribe when env merge tags are set. */
   mailchimp_webinar_date?: string;
   mailchimp_webinar_time?: string;
+  /** Optional shared password shown to authorized users above premium webinar videos. */
+  webinar_password?: string;
 };
 
 const TABLE = "settings";

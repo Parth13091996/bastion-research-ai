@@ -1,10 +1,23 @@
 import { protectResearchLinks } from '../services/research-assets.service';
 import { requestAccess } from '../services/premium-access.service';
 import { normalizeVideoUrl } from '../services/video-url.service';
+import { getSettingsData } from './settings.controller';
 import { Request, Response } from "express";
 import { supabase } from "../supabase";
 
-const manage = (req: Request) => (req as any).user?.status === 'active' && ['admin', 'employee'].includes((req as any).user?.role) && (req.query.manage === 'true' || req.originalUrl?.startsWith('/api/admin/'));
+const BLOCKED_STATUSES = new Set(["inactive", "suspended", "blocked", "disabled"]);
+
+const manage = (req: Request) => {
+  const user = (req as any).user;
+  const isAllowedStaff =
+    user &&
+    !BLOCKED_STATUSES.has(user.status) &&
+    (user.role === 'admin' || (user.role === 'employee' && user.status === 'active'));
+  return Boolean(
+    isAllowedStaff &&
+      (req.query.manage === 'true' || req.originalUrl?.startsWith('/api/admin/'))
+  );
+};
 
 // Webinars
 export async function createWebinar(req: Request, res: Response) {
@@ -93,9 +106,28 @@ export async function getWebinar(req: Request, res: Response) {
     if (error) return res.status(500).json({ error: error.message });
     if (!data) return res.status(404).json({ error: "Webinar not found" });
 
-    if (manage(req)) return res.status(200).set('Cache-Control', 'private, no-store').json(data);
+    const settings =
+      data.is_premium !== false ? await getSettingsData().catch(() => ({})) : {};
+    const webinarPassword =
+      data.is_premium !== false && typeof (settings as any)?.webinar_password === "string"
+        ? (settings as any).webinar_password.trim()
+        : "";
+
+    if (manage(req)) {
+      return res
+        .status(200)
+        .set('Cache-Control', 'private, no-store')
+        .json({ ...data, ...(webinarPassword ? { video_password: webinarPassword } : {}) });
+    }
     if (data.is_premium !== false && !(await requestAccess(req)).premium) return res.status((req as any).user ? 403 : 401).json({ message: 'An active CORE subscription is required.' });
-    return res.status(200).set('Cache-Control', 'private, no-store').json(data.is_premium === false ? data : protectResearchLinks(data, 'webinars', data.id));
+    const payload =
+      data.is_premium === false
+        ? { ...data }
+        : protectResearchLinks(data, 'webinars', data.id);
+    if (data.is_premium !== false && webinarPassword) {
+      payload.video_password = webinarPassword;
+    }
+    return res.status(200).set('Cache-Control', 'private, no-store').json(payload);
   } catch (e: any) {
     return res.status(500).json({ error: e.message });
   }

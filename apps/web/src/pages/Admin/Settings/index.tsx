@@ -49,6 +49,7 @@ type AdminSettings = {
   aisensy_campaign_name?: string;
   mailchimp_webinar_date?: string;
   mailchimp_webinar_time?: string;
+  webinar_password?: string;
 };
 
 const AdminSettings = () => {
@@ -69,6 +70,7 @@ const AdminSettings = () => {
     aisensy_campaign_name: "",
     mailchimp_webinar_date: "",
     mailchimp_webinar_time: "",
+    webinar_password: "",
   });
   const [saving, setSaving] = useState(false);
 
@@ -561,6 +563,31 @@ const AdminSettings = () => {
           </Button>
         </CardFooter>
       </Card >
+
+      <Card className="mt-8">
+        <CardHeader>
+          <CardTitle>Webinar — Password</CardTitle>
+          <CardDescription>
+            Set a password for premium webinars. This password will be shown to users above the webinar video.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="webinar-password">Webinar Password</Label>
+            <Input
+              id="webinar-password"
+              placeholder="Enter webinar password (optional)"
+              value={form.webinar_password || ""}
+              onChange={(e) => set("webinar_password", e.target.value)}
+            />
+          </div>
+        </CardContent>
+        <CardFooter className="flex gap-3">
+          <Button onClick={save} disabled={saving || settingsLoading || !!settingsError}>
+            {saving ? "Saving..." : "Save Settings"}
+          </Button>
+        </CardFooter>
+      </Card>
 
       <Card className="mt-8">
         <CardHeader>
