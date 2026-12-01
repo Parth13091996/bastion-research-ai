@@ -118,7 +118,8 @@ const PublicWebinarsPage = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
               {currentWebinars.map((webinar) => {
                 const link = AppRoutes.webinarView.replace(":id", webinar.id);
-                const thumbnailSrc = getVideoThumbnailUrl(webinar.video_url);
+                const thumbnailSrc =
+                  webinar.thumbnail_url || getVideoThumbnailUrl(webinar.video_url);
 
                 return (
                   <Link

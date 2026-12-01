@@ -4,7 +4,7 @@ import { COLORS, getBandColor, getProfitOrLossPercent, getTextColor, isExited } 
 const BandUpsidePills =({ stock }: { stock: StockData }) => {
     const exited = isExited(stock);
     return (
-      <div className="flex gap-2 p-4 flex-wrap mb-2 items-center">
+      <div className="flex gap-2 p-4 flex-wrap mb-2 items-center min-h-[60px]">
         <span
           className="px-3 py-1 rounded-full text-xs font-semibold"
           style={{

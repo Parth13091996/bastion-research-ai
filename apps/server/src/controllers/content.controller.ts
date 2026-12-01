@@ -22,7 +22,7 @@ const manage = (req: Request) => {
 // Webinars
 export async function createWebinar(req: Request, res: Response) {
   try {
-    const { title, video_url, is_premium, contents } = req.body;
+    const { title, video_url, thumbnail_url, is_premium, contents } = req.body;
     if (!title) return res.status(400).json({ error: "title is required" });
 
     const { data, error } = await supabase
@@ -30,6 +30,7 @@ export async function createWebinar(req: Request, res: Response) {
       .insert({
         title,
         video_url: normalizeVideoUrl(video_url),
+        thumbnail_url: thumbnail_url?.trim() || null,
         is_premium,
         contents: contents ?? null,
       })
@@ -137,7 +138,7 @@ export async function getWebinar(req: Request, res: Response) {
 export async function updateWebinar(req: Request, res: Response) {
   try {
     const { id } = req.params;
-    const { title, video_url, is_premium, contents } = req.body;
+    const { title, video_url, thumbnail_url, is_premium, contents } = req.body;
 
     if (!id) return res.status(400).json({ error: "ID is required" });
     if (!title) return res.status(400).json({ error: "title is required" });
@@ -147,6 +148,7 @@ export async function updateWebinar(req: Request, res: Response) {
       .update({
         title,
         video_url: normalizeVideoUrl(video_url),
+        thumbnail_url: thumbnail_url?.trim() || null,
         is_premium,
         contents: contents ?? null,
       })

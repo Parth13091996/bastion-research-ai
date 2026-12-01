@@ -19,6 +19,7 @@ interface Webinar {
   id: string;
   title: string;
   video_url?: string;
+  thumbnail_url?: string;
   contents?: string;
   created_at: string;
   is_premium?: boolean;

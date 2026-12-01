@@ -24,7 +24,7 @@ const StockCardHeader = ({
 }) => {
   return (
     <div
-      className="flex items-center p-4 min-h-[116px]"
+      className="flex items-center p-4 h-[128px]"
       style={{
         borderBottom: `1px solid ${COLORS.red}`,
         borderTopLeftRadius: "20px",

@@ -137,7 +137,8 @@ export default function PremiumWebinarsPage() {
                   ":id",
                   webinar.id
                 );
-                const thumbnailSrc = getVideoThumbnailUrl(webinar.video_url);
+                const thumbnailSrc =
+                  webinar.thumbnail_url || getVideoThumbnailUrl(webinar.video_url);
 
                 return (
                   <Link
