@@ -59,7 +59,7 @@ const StockCard = ({ stock }: { stock: StockData }) => {
 
   return (
     <div
-      className="bg-white rounded-[20px] shadow-md border overflow-hidden transform transition-shadow hover:shadow-lg"
+      className="bg-white rounded-[20px] shadow-md border overflow-hidden transform transition-shadow hover:shadow-lg h-full flex flex-col"
       style={{ borderColor: COLORS.lightGray, minHeight: 260 }}
     >
       <StockCardHeader stock={stock} blurStyle={blurStyle} />
@@ -72,12 +72,14 @@ const StockCard = ({ stock }: { stock: StockData }) => {
         currentPrice={effectiveCmp}
         priceLabel={priceLabel}
       />
-      <ViewResearchButton
-        isPaid={isPaid}
-        showPricingModal={showPricingModal}
-        setShowPricingModal={setShowPricingModal}
-        onViewResearch={handleViewResearch}
-      />
+      <div className="mt-auto">
+        <ViewResearchButton
+          isPaid={isPaid}
+          showPricingModal={showPricingModal}
+          setShowPricingModal={setShowPricingModal}
+          onViewResearch={handleViewResearch}
+        />
+      </div>
     </div>
   );
 };

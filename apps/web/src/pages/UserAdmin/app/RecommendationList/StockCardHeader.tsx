@@ -24,7 +24,7 @@ const StockCardHeader = ({
 }) => {
   return (
     <div
-      className="flex items-center p-4"
+      className="flex items-center p-4 min-h-[116px]"
       style={{
         borderBottom: `1px solid ${COLORS.red}`,
         borderTopLeftRadius: "20px",
@@ -36,11 +36,11 @@ const StockCardHeader = ({
           src={stock.logo}
           style={blurStyle}
           alt={stock.name}
-          className="w-16 h-16 object-contain rounded-md"
+          className="w-16 h-16 shrink-0 object-contain rounded-md"
         />
       ) : (
         <div
-          className="w-16 h-16 flex items-center justify-center rounded-md text-xs font-semibold"
+          className="w-16 h-16 shrink-0 flex items-center justify-center rounded-md text-xs font-semibold"
           style={{
             background: "#f3f4f6",
             border: `1px solid ${COLORS.lightGray}`,
@@ -50,11 +50,15 @@ const StockCardHeader = ({
         </div>
       )}
 
-      <div className="ml-4 flex-1 text-gray-900">
-        <h3 className="font-semibold text-base leading-tight" style={blurStyle}>
+      <div className="ml-4 flex-1 min-w-0 text-gray-900">
+        <h3
+          className="font-semibold text-base leading-tight line-clamp-2 min-h-[2.5rem] flex items-center"
+          style={blurStyle}
+          title={stock.name}
+        >
           {stock.name}
         </h3>
-        <p className="text-xs text-gray-600 mt-1">
+        <p className="text-xs text-gray-600 mt-1 truncate">
           {stock.sector} <span className="text-gray-400">|</span> MCAP:
           <span className="text-gray-800">
             ₹
