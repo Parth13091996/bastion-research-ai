@@ -19,7 +19,12 @@ export const getRecommendations = async (req: Request, res: Response) => {
   try {
     const { premium } = await requestAccess(req);
     const rows = (data || []).filter(row => premium || isFreemium(row.tags));
-    const manage = req.query.manage === 'true' && (req as any).user?.status === 'active' && ['admin', 'employee'].includes((req as any).user?.role);
+    const user = (req as any).user;
+    const isBlocked = ['inactive', 'suspended', 'blocked', 'disabled'].includes(user?.status);
+    const isAllowedStaff = Boolean(
+      user && !isBlocked && (user.role === 'admin' || (user.role === 'employee' && user.status === 'active'))
+    );
+    const manage = req.query.manage === 'true' && isAllowedStaff;
     return res.status(200).set('Cache-Control', 'private, no-store').json(manage ? rows : rows.map(row => protectResearchLinks(row, 'recommendations', row.company_symbol)));
   } catch { return res.status(503).json({ message: 'Unable to verify access' }); }
 };
@@ -286,11 +291,49 @@ export const upsertRecommendationByCompany = async (
       primaryIteration.video = videoFallback;
     }
     if (Array.isArray(stock_performance_url)) {
-      for (const iter of stock_performance_url) {
-        if (iter && typeof iter.video === "string") {
-          iter.video = normalizeVideoUrl(iter.video) ?? undefined;
+      const isProxyAssetUrl = (val: unknown) =>
+        typeof val === "string" && val.includes("/api/research-assets/");
+
+      const needsExistingRow = stock_performance_url.some(
+        (iter: any) =>
+          iter &&
+          (isProxyAssetUrl(iter.video) ||
+            isProxyAssetUrl(iter.business_note) ||
+            isProxyAssetUrl(iter.quick_bite) ||
+            isProxyAssetUrl(iter.exit_rationale) ||
+            isProxyAssetUrl(iter.stock_recommendation_url))
+      );
+
+      let existingIterations: any[] = [];
+      if (needsExistingRow) {
+        const { data: existingRec } = await supabase
+          .from("recommendations")
+          .select("stock_performance_url")
+          .eq("company_symbol", company_symbol)
+          .maybeSingle();
+        if (Array.isArray(existingRec?.stock_performance_url)) {
+          existingIterations = existingRec.stock_performance_url;
         }
       }
+
+      stock_performance_url.forEach((iter: any, idx: number) => {
+        if (!iter || typeof iter !== "object") return;
+        const prev = existingIterations[idx];
+        for (const key of [
+          "video",
+          "business_note",
+          "quick_bite",
+          "exit_rationale",
+          "stock_recommendation_url",
+        ] as const) {
+          if (isProxyAssetUrl(iter[key])) {
+            iter[key] = prev && !isProxyAssetUrl(prev[key]) ? prev[key] : null;
+          }
+        }
+        if (typeof iter.video === "string") {
+          iter.video = normalizeVideoUrl(iter.video) ?? undefined;
+        }
+      });
     }
 
     // Ensure primary iteration has update arrays when provided
@@ -426,9 +469,11 @@ export const upsertRecommendationByCompany = async (
     }
 
     res.status(200).json(data);
-  } catch (error) {
+  } catch (error: any) {
     console.error("Recommendation upsert error:", error);
-    res.status(500).json({ error: "Internal server error" });
+    const message = error?.message || "Internal server error";
+    const statusCode = /Unsupported file type/i.test(message) ? 400 : 500;
+    res.status(statusCode).json({ error: message });
   }
 };
 

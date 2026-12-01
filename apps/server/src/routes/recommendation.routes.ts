@@ -22,8 +22,13 @@ router.get("/research-assets/:kind/:id", getResearchAsset);
 router.get("/staff/research-preview", protect, staff, previewResearchAsset);
 router.get('/premium/benefits', protect, requirePremium, (_req, res) => res.set('Cache-Control', 'private, no-store').json({ coupon_code: process.env.CORE_COMMUNITY_COUPON || 'CORECOMMUNITY', whatsapp_url: process.env.CORE_WHATSAPP_URL || 'https://chat.whatsapp.com/BtcHdUM5CT3953nLHajCQR?mode=wwt' }));
 
-// Public routes
-router.get("/recommendations", getRecommendations);
+// Public routes (run full `protect` when ?manage=true so expired access tokens refresh cleanly for staff)
+router.get(
+  "/recommendations",
+  (req, res, next) =>
+    req.query.manage === "true" ? protect(req as any, res, next) : next(),
+  getRecommendations
+);
 router.get("/recommendations/sheet", getRecommendationsFromSheet);
 router.get("/recommendations/live-dashboard", getLiveRecommendationsSummary);
 router.get("/recommendations/portfolio-dashboard", getPortfolioDashboardSummary);
