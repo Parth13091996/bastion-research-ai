@@ -120,7 +120,7 @@ export const validateIndianMobileNumber = (phoneInput?: string): string | null =
 
   // Must start with 6, 7, 8, or 9
   if (!/^[6-9]\d{9}$/.test(phone10)) {
-    return "Please enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.";
+    return "Invalid phone number.";
   }
 
   // Check for all identical digits (e.g. 0000000000, 5555555555, 9999999999)
@@ -452,10 +452,17 @@ export const verifyOtp = async (req: Request, res: Response) => {
     password?: string;
   };
 
-  if (!rawPhone || !otp || !email || !password) {
-    return res.status(400).json({
-      message: "Phone, OTP, email and password are required.",
-    });
+  if (!rawPhone?.trim()) {
+    return res.status(400).json({ message: "Phone number is required." });
+  }
+  if (!otp?.trim()) {
+    return res.status(400).json({ message: "OTP is required." });
+  }
+  if (!email?.trim()) {
+    return res.status(400).json({ message: "Email is required." });
+  }
+  if (!password?.trim()) {
+    return res.status(400).json({ message: "Password is required." });
   }
 
   const phoneValidationError = validateIndianMobileNumber(rawPhone);

@@ -3,6 +3,9 @@ import { sendOtp } from "@/api/onboarding-apis";
 import { Eye, EyeOff } from "lucide-react";
 import { validateEmail } from "@/utils";
 
+type RegisterField = "email" | "phone" | "password" | "confirmPassword";
+type FieldErrors = Partial<Record<RegisterField, string>>;
+
 const RegisterStep: React.FC<RegisterStepProps> = ({
   formData,
   showPassword,
@@ -15,6 +18,7 @@ const RegisterStep: React.FC<RegisterStepProps> = ({
   nextStep,
 }) => {
   const isSubmittingRef = useRef(false);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [cooldownSeconds, setCooldownSeconds] = useState<number | null>(() => {
     if (typeof window === "undefined") return null;
     try {
@@ -82,60 +86,90 @@ const RegisterStep: React.FC<RegisterStepProps> = ({
     return null;
   };
 
+  const validatePhone = (rawPhone: string): string | null => {
+    const cleanPhone = rawPhone.trim().replace(/\D/g, "").slice(-10);
+    if (!cleanPhone) {
+      return "Please enter phone.";
+    }
+    if (cleanPhone.length !== 10) {
+      return "Mobile number must be exactly 10 digits.";
+    }
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      return "Invalid phone number.";
+    }
+    if (/^(\d)\1{9}$/.test(cleanPhone)) {
+      return "Invalid mobile number. Repeated digits are not allowed.";
+    }
+    const sequentialPatterns = ["1234567890", "0123456789", "9876543210"];
+    if (sequentialPatterns.includes(cleanPhone)) {
+      return "Invalid mobile number. Sequential digits are not allowed.";
+    }
+    return null;
+  };
+
+  const validateField = (
+    field: RegisterField,
+    value: string,
+    values = formData
+  ): string | undefined => {
+    switch (field) {
+      case "email":
+        return validateEmail(value.trim()) || undefined;
+      case "phone":
+        return validatePhone(value) || undefined;
+      case "password":
+        if (!value.trim()) return "Please enter password.";
+        return validatePassword(value) || undefined;
+      case "confirmPassword":
+        if (!value.trim()) return "Please enter confirm password.";
+        if (values.password !== value) return "Passwords do not match.";
+        return undefined;
+    }
+  };
+
+  const handleFieldBlur = (field: RegisterField) => {
+    const err = validateField(field, formData[field] || "");
+    setFieldErrors((prev) => ({ ...prev, [field]: err }));
+  };
+
+  const handleFieldChange = (field: RegisterField, value: string) => {
+    updateFormData(field, value);
+    if (error) setError(null);
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      if (prev[field]) {
+        next[field] = validateField(field, value, { ...formData, [field]: value });
+      }
+      if (field === "password" && (formData.confirmPassword || prev.confirmPassword)) {
+        next.confirmPassword = validateField("confirmPassword", formData.confirmPassword || "", {
+          ...formData,
+          password: value,
+        });
+      }
+      return next;
+    });
+  };
+
   const handleRegister = async () => {
     if (isSubmittingRef.current || isLoading || cooldownSeconds !== null) return;
     setError(null);
 
-    // Validate email
     const trimmedEmail = formData.email.trim();
-    const emailErr = validateEmail(trimmedEmail);
-    if (emailErr) {
-      setError(emailErr);
-      return;
-    }
-
-    // Validate phone
     const cleanPhone = formData.phone.trim().replace(/\D/g, "").slice(-10);
-    if (!cleanPhone) {
-      setError("Please enter phone.");
-      return;
-    }
-    if (cleanPhone.length !== 10) {
-      setError("Mobile number must be exactly 10 digits.");
-      return;
-    }
-    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
-      setError("Please enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.");
-      return;
-    }
-    if (/^(\d)\1{9}$/.test(cleanPhone)) {
-      setError("Invalid mobile number. Repeated digits are not allowed.");
-      return;
-    }
-    const sequentialPatterns = ["1234567890", "0123456789", "9876543210"];
-    if (sequentialPatterns.includes(cleanPhone)) {
-      setError("Invalid mobile number. Sequential digits are not allowed.");
-      return;
-    }
 
-    // Validate password
-    if (!formData.password.trim()) {
-      setError("Please enter password.");
+    const errors: FieldErrors = {
+      email: validateField("email", trimmedEmail),
+      phone: validateField("phone", cleanPhone),
+      password: validateField("password", formData.password),
+      confirmPassword: validateField("confirmPassword", formData.confirmPassword),
+    };
+
+    const hasFieldErrors = Object.values(errors).some(Boolean);
+    if (hasFieldErrors) {
+      setFieldErrors(errors);
       return;
     }
-    const passwordError = validatePassword(formData.password);
-    if (passwordError) {
-      setError(passwordError);
-      return;
-    }
-    if (!formData.confirmPassword.trim()) {
-      setError("Please enter confirm password.");
-      return;
-    }
-    if (formData.password !== formData.confirmPassword) {
-      setError("Passwords do not match.");
-      return;
-    }
+    setFieldErrors({});
 
     isSubmittingRef.current = true;
     setIsLoading(true);
@@ -210,13 +244,15 @@ const RegisterStep: React.FC<RegisterStepProps> = ({
           <input
             type="email"
             value={formData.email}
-            onChange={(e) => {
-              updateFormData("email", e.target.value);
-              if (error) setError(null);
-            }}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500"
+            onChange={(e) => handleFieldChange("email", e.target.value)}
+            onBlur={() => handleFieldBlur("email")}
+            className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 ${fieldErrors.email ? "border-red-500" : "border-gray-300"
+              }`}
             placeholder="Enter your email"
           />
+          {fieldErrors.email && (
+            <p className="text-red-500 text-xs mt-1">{fieldErrors.email}</p>
+          )}
         </div>
 
         <div>
@@ -224,7 +260,10 @@ const RegisterStep: React.FC<RegisterStepProps> = ({
             Phone*
           </label>
           <div className="flex">
-            <span className="px-3 py-2 border border-gray-300 rounded-l-lg bg-gray-50">
+            <span
+              className={`px-3 py-2 border rounded-l-lg bg-gray-50 ${fieldErrors.phone ? "border-red-500" : "border-gray-300"
+                }`}
+            >
               +91
             </span>
             <input
@@ -233,13 +272,17 @@ const RegisterStep: React.FC<RegisterStepProps> = ({
               value={formData.phone}
               onChange={(e) => {
                 const digits = e.target.value.replace(/\D/g, "").slice(0, 10);
-                updateFormData("phone", digits);
-                if (error) setError(null);
+                handleFieldChange("phone", digits);
               }}
-              className="w-full flex-1 px-3 py-2 border-t border-r border-b border-gray-300 rounded-r-lg focus:ring-2 focus:ring-red-500 focus:border-red-500"
-              placeholder="Enter 10-digit mobile number"
+              onBlur={() => handleFieldBlur("phone")}
+              className={`w-full flex-1 px-3 py-2 border-t border-r border-b rounded-r-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 ${fieldErrors.phone ? "border-red-500" : "border-gray-300"
+                }`}
+              placeholder="Enter phone number"
             />
           </div>
+          {fieldErrors.phone && (
+            <p className="text-red-500 text-xs mt-1">{fieldErrors.phone}</p>
+          )}
         </div>
 
         <div>
@@ -250,8 +293,10 @@ const RegisterStep: React.FC<RegisterStepProps> = ({
             <input
               type={showPassword ? "text" : "password"}
               value={formData.password}
-              onChange={(e) => updateFormData("password", e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 pr-10"
+              onChange={(e) => handleFieldChange("password", e.target.value)}
+              onBlur={() => handleFieldBlur("password")}
+              className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 pr-10 ${fieldErrors.password ? "border-red-500" : "border-gray-300"
+                }`}
               placeholder="Create password"
             />
             <button
@@ -262,6 +307,9 @@ const RegisterStep: React.FC<RegisterStepProps> = ({
               {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
             </button>
           </div>
+          {fieldErrors.password && (
+            <p className="text-red-500 text-xs mt-1">{fieldErrors.password}</p>
+          )}
         </div>
 
         <div>
@@ -271,10 +319,15 @@ const RegisterStep: React.FC<RegisterStepProps> = ({
           <input
             type="password"
             value={formData.confirmPassword}
-            onChange={(e) => updateFormData("confirmPassword", e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500"
+            onChange={(e) => handleFieldChange("confirmPassword", e.target.value)}
+            onBlur={() => handleFieldBlur("confirmPassword")}
+            className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 ${fieldErrors.confirmPassword ? "border-red-500" : "border-gray-300"
+              }`}
             placeholder="Confirm password"
           />
+          {fieldErrors.confirmPassword && (
+            <p className="text-red-500 text-xs mt-1">{fieldErrors.confirmPassword}</p>
+          )}
         </div>
       </div>
       {(cooldownSeconds !== null || error) && (

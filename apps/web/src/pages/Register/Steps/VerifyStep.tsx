@@ -35,15 +35,23 @@ const VerifyStep: React.FC<VerifyStepProps> = ({
 
   const handleVerifyOtp = async () => {
     if (isSubmittingRef.current || isLoading) return;
-    if (!formData || !formData.otp || !formData.phone) {
-      setError && setError("Missing OTP or phone number.");
+    if (!formData || !formData.phone) {
+      setError && setError("Missing phone number.");
+      return;
+    }
+    const otp = Array.isArray(formData.otp) ? formData.otp.join("").trim() : "";
+    if (!otp) {
+      setError && setError("Please enter the OTP.");
+      return;
+    }
+    if (otp.length !== 6) {
+      setError && setError("Please enter the 6-digit OTP.");
       return;
     }
     setError && setError(null);
     isSubmittingRef.current = true;
     setIsLoading && setIsLoading(true);
     setStartOtpTimer(true);
-    const otp = Array.isArray(formData.otp) ? formData.otp.join("") : "";
     try {
       const cleanPhone = formData.phone.trim().replace(/^(\+91|91|0)/, "");
       const response = await verifyOtp("+91" + cleanPhone, otp, {
@@ -220,11 +228,13 @@ const VerifyStep: React.FC<VerifyStepProps> = ({
                 : ""
             }
             onChange={(value: string) => {
-              const digits = value.split("");
+              const numeric = value.replace(/\D/g, "");
+              const digits = numeric.split("");
               while (digits.length < 6) digits.push("");
               updateFormData && updateFormData("otp", digits.slice(0, 6));
             }}
             numInputs={6}
+            isInputNum
             shouldAutoFocus={false}
             containerStyle="flex gap-3"
             inputStyle="!w-10 !h-12 md:!w-12 md:h-14 text-center border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 text-lg font-semibold"

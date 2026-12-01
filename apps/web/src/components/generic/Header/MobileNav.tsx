@@ -43,6 +43,7 @@ const MobileNav = ({ setIsNavOpen, setIsProfileOpen }) => {
       ) : (
         <Link
           to={AppRoutes.login}
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
           className="text-red-600 focus:outline-none text-2xl flex items-center justify-center"
           aria-label="Login"
         >

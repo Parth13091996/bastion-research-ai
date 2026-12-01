@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { videoUrlWithEmbed } from "@/utils";
+import { parseVideoInfo, videoUrlWithEmbed } from "@/utils";
 import { format } from "date-fns";
 import { ArrowLeft, Calendar, Check, Copy, Lock } from "lucide-react";
 import React, { useEffect, useState } from "react";
@@ -194,8 +194,11 @@ const ContentViewer: React.FC<ContentViewerProps> = ({ type, api, onBack }) => {
             {/* Video (for webinars and podcasts) */}
             {content.video_url &&
               (type === "webinar" || type === "podcast") && (() => {
+                const isVimeoVideo =
+                  parseVideoInfo(content.video_url).provider === "vimeo";
                 const videoPassword =
                   type === "webinar" &&
+                    isVimeoVideo &&
                     content.is_premium !== false &&
                     typeof content.video_password === "string"
                     ? content.video_password.trim()

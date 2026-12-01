@@ -23,7 +23,7 @@ export const createApplication = async (req: Request, res: Response) => {
       status = "Pending",
       comments,
     } = req.body ?? {};
-    
+
     email = email?.trim();
     phone = phone?.trim();
 
@@ -47,11 +47,16 @@ export const createApplication = async (req: Request, res: Response) => {
       return res.status(400).json({ error: "resume file is required" });
     }
 
+    const parsedJobId = Number(job_id);
+    if (!Number.isInteger(parsedJobId) || parsedJobId <= 0) {
+      return res.status(400).json({ error: "Valid job_id is required" });
+    }
+
     // Check if the user has already applied for this job with the same email
     const { data: existingEmailApp } = await supabase
       .from("applications")
       .select("application_id")
-      .eq("job_id", parseInt(job_id))
+      .eq("job_id", parsedJobId)
       .eq("email", email)
       .limit(1);
 
@@ -63,7 +68,7 @@ export const createApplication = async (req: Request, res: Response) => {
     const { data: existingPhoneApp } = await supabase
       .from("applications")
       .select("application_id")
-      .eq("job_id", parseInt(job_id))
+      .eq("job_id", parsedJobId)
       .eq("phone", phone)
       .limit(1);
 
@@ -73,7 +78,7 @@ export const createApplication = async (req: Request, res: Response) => {
 
     const { url: resume_url } = await uploadToSupabase({
       file,
-      category: "pdf",
+      category: "file",
       dir: "resumes",
       upsert: true,
     });
@@ -82,7 +87,7 @@ export const createApplication = async (req: Request, res: Response) => {
       .from("applications")
       .insert([
         {
-          job_id: parseInt(job_id),
+          job_id: parsedJobId,
           applicant_name,
           email,
           phone,
@@ -93,28 +98,34 @@ export const createApplication = async (req: Request, res: Response) => {
         },
       ])
       .select();
-    const { data: currentJobOpening } = await supabase
-      .from("job_openings")
-      .select("*")
-      .eq("job_id", parseInt(job_id))
-      .maybeSingle();
-    await supabase
-      .from("job_openings")
-      .update({
-        applications: (currentJobOpening.applications || 0) + 1,
-      })
-      .eq("job_id", parseInt(job_id))
-      .select();
 
     if (error) {
       console.error("Database error:", error);
       return res.status(500).json({ error: error.message });
     }
 
+    const { data: currentJobOpening } = await supabase
+      .from("job_openings")
+      .select("*")
+      .eq("job_id", parsedJobId)
+      .maybeSingle();
+
+    if (currentJobOpening) {
+      await supabase
+        .from("job_openings")
+        .update({
+          applications: (currentJobOpening.applications || 0) + 1,
+        })
+        .eq("job_id", parsedJobId)
+        .select();
+    }
+
     res.status(201).json(data);
-  } catch (error) {
+  } catch (error: any) {
     console.error("Application creation error:", error);
-    res.status(500).json({ error: "Internal server error" });
+    const message = error?.message || "Internal server error";
+    const statusCode = /Unsupported file type/i.test(message) ? 400 : 500;
+    res.status(statusCode).json({ error: message });
   }
 };
 
