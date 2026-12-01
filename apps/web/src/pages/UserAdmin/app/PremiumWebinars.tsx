@@ -11,6 +11,7 @@ import { AppRoutes } from "@/routes/app-routes";
 import { useAuth } from "@/contexts/AuthContext";
 import { format } from "date-fns";
 import { useSubscription } from "@/hooks/use-subscription";
+import { getVideoThumbnailUrl } from "@/utils";
 
 const COLORS = {
   red: "#C00000",
@@ -132,25 +133,11 @@ export default function PremiumWebinarsPage() {
           {currentWebinars.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
               {currentWebinars.map((webinar) => {
-                let videoId = "";
-                if (webinar.video_url) {
-                  try {
-                    const url = new URL(webinar.video_url);
-                    videoId = url.pathname.split("/").at(-1) || "";
-                  } catch (error) {
-                    console.warn(
-                      `Invalid video URL for webinar ${webinar.id}: ${webinar.video_url}`
-                    );
-                    videoId = "";
-                  }
-                }
                 const link = AppRoutes.singlePremiumWebinar.replace(
                   ":id",
                   webinar.id
                 );
-                const thumbnailSrc = videoId
-                  ? `https://img.youtube.com/vi/${videoId}/sddefault.jpg`
-                  : "/placeholder.svg"; // Use placeholder if no valid videoId
+                const thumbnailSrc = getVideoThumbnailUrl(webinar.video_url);
 
                 return (
                   <Link
@@ -162,6 +149,9 @@ export default function PremiumWebinarsPage() {
                       <img
                         src={thumbnailSrc}
                         alt={webinar.title}
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).src = "/placeholder.svg";
+                        }}
                         className="w-full h-full object-cover transition-transform duration-300"
                       />
                       <span className="absolute top-3 right-3 bg-yellow-500 text-xs text-white px-2 py-0.5 rounded-full font-semibold">

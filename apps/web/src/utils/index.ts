@@ -1,5 +1,107 @@
-export const videoUrlWithEmbed = (url) =>
-  `https://www.youtube.com/embed/${new URL(url).pathname.split("/").at(-1)}`;
+interface ParsedVideoInfo {
+  provider: "vimeo" | "youtube" | "loom" | "other";
+  id?: string;
+  hash?: string;
+  embedUrl: string;
+  thumbnailUrl: string;
+}
+
+function extractVideoUrlString(input?: string | null): string {
+  if (!input || typeof input !== "string") return "";
+  const trimmed = input.trim();
+  const iframeSrcMatch = trimmed.match(/<iframe[^>]+src=["']([^"']+)["']/i);
+  return iframeSrcMatch?.[1]?.trim() || trimmed;
+}
+
+export function parseVideoInfo(input?: string | null): ParsedVideoInfo {
+  const raw = extractVideoUrlString(input);
+  if (!raw) {
+    return { provider: "other", embedUrl: "", thumbnailUrl: "/placeholder.svg" };
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return { provider: "other", embedUrl: raw, thumbnailUrl: "/placeholder.svg" };
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  const segments = parsed.pathname.split("/").filter(Boolean);
+
+  // Vimeo (vimeo.com/<id>, vimeo.com/<id>/<hash>, player.vimeo.com/video/<id>)
+  if (host === "vimeo.com" || host === "www.vimeo.com" || host === "player.vimeo.com") {
+    let id: string | undefined;
+    let hash: string | undefined = parsed.searchParams.get("h") || undefined;
+
+    if (host === "player.vimeo.com") {
+      const videoIdx = segments.indexOf("video");
+      if (videoIdx !== -1 && segments[videoIdx + 1] && /^\d+$/.test(segments[videoIdx + 1])) {
+        id = segments[videoIdx + 1];
+      }
+    } else {
+      for (let i = 0; i < segments.length; i++) {
+        if (/^\d+$/.test(segments[i])) {
+          id = segments[i];
+          if (!hash && segments[i + 1] && /^[a-zA-Z0-9]+$/.test(segments[i + 1])) {
+            hash = segments[i + 1];
+          }
+          break;
+        }
+      }
+    }
+
+    if (id) {
+      const embedUrl = hash
+        ? `https://player.vimeo.com/video/${id}?h=${encodeURIComponent(hash)}`
+        : `https://player.vimeo.com/video/${id}`;
+      return {
+        provider: "vimeo",
+        id,
+        hash,
+        embedUrl,
+        thumbnailUrl: `https://vumbnail.com/${id}.jpg`,
+      };
+    }
+  }
+
+  // YouTube (youtube.com/watch?v=..., youtu.be/..., youtube.com/embed/...)
+  if (host.includes("youtube.com") || host === "youtu.be") {
+    const id =
+      parsed.searchParams.get("v") ||
+      (host === "youtu.be" ? segments[0] : segments.at(-1)) ||
+      "";
+    if (id) {
+      return {
+        provider: "youtube",
+        id,
+        embedUrl: `https://www.youtube.com/embed/${id}`,
+        thumbnailUrl: `https://img.youtube.com/vi/${id}/sddefault.jpg`,
+      };
+    }
+  }
+
+  // Loom
+  if (host.includes("loom.com")) {
+    const id = segments.at(-1) || "";
+    if (id) {
+      return {
+        provider: "loom",
+        id,
+        embedUrl: `https://www.loom.com/embed/${id}`,
+        thumbnailUrl: "/placeholder.svg",
+      };
+    }
+  }
+
+  return { provider: "other", embedUrl: raw, thumbnailUrl: "/placeholder.svg" };
+}
+
+export const videoUrlWithEmbed = (url?: string | null) =>
+  parseVideoInfo(url).embedUrl;
+
+export const getVideoThumbnailUrl = (url?: string | null) =>
+  parseVideoInfo(url).thumbnailUrl;
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

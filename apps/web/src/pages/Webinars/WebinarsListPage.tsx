@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { format } from "date-fns";
+import { getVideoThumbnailUrl } from "@/utils";
 
 const COLORS = {
   red: "#C00000",
@@ -116,10 +117,8 @@ const PublicWebinarsPage = () => {
           {currentWebinars.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
               {currentWebinars.map((webinar) => {
-                const videoId = new URL(webinar.video_url).pathname
-                  .split("/")
-                  .at(-1);
                 const link = AppRoutes.webinarView.replace(":id", webinar.id);
+                const thumbnailSrc = getVideoThumbnailUrl(webinar.video_url);
 
                 return (
                   <Link
@@ -130,8 +129,11 @@ const PublicWebinarsPage = () => {
                     {/* Thumbnail */}
                     <div className="relative aspect-video overflow-hidden">
                       <img
-                        src={`https://img.youtube.com/vi/${videoId}/sddefault.jpg`}
+                        src={thumbnailSrc}
                         alt={webinar.title}
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).src = "/placeholder.svg";
+                        }}
                         className="w-full h-full object-cover transition-transform duration-300"
                       />
                     </div>
@@ -268,11 +270,10 @@ const PublicWebinarsPage = () => {
                     <button
                       key={page}
                       onClick={() => handlePageChange(page as number)}
-                      className={`px-4 py-2 rounded-lg font-medium transition-all ${
-                        isActive
-                          ? "text-white shadow-md"
-                          : "text-gray-700 hover:bg-gray-100 border border-gray-300"
-                      }`}
+                      className={`px-4 py-2 rounded-lg font-medium transition-all ${isActive
+                        ? "text-white shadow-md"
+                        : "text-gray-700 hover:bg-gray-100 border border-gray-300"
+                        }`}
                       style={{
                         backgroundColor: isActive ? COLORS.red : COLORS.white,
                       }}

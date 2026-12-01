@@ -22,6 +22,7 @@ interface Webinar {
   contents?: string;
   created_at: string;
   is_premium?: boolean;
+  views?: number;
 }
 
 interface ScratchPadNewsletter {

@@ -1,5 +1,6 @@
 import { isFreemium, requestAccess } from '../services/premium-access.service';
 import { protectResearchLinks } from '../services/research-assets.service';
+import { normalizeVideoUrl } from '../services/video-url.service';
 import { Request, Response } from "express";
 import { uploadToSupabase } from "../services/upload.service";
 import { supabase } from "../supabase";
@@ -283,6 +284,13 @@ export const upsertRecommendationByCompany = async (
     let videoFallback: string | undefined = body.video;
     if (videoFallback && !primaryIteration.video) {
       primaryIteration.video = videoFallback;
+    }
+    if (Array.isArray(stock_performance_url)) {
+      for (const iter of stock_performance_url) {
+        if (iter && typeof iter.video === "string") {
+          iter.video = normalizeVideoUrl(iter.video) ?? undefined;
+        }
+      }
     }
 
     // Ensure primary iteration has update arrays when provided

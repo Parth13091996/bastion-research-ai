@@ -2,7 +2,7 @@ import { checkoutAmount, reserveIntroCheckout, introOrderId } from './core-check
 import { AccessError, addMonths, indiaToday, calendarDate, approvedCorePlan } from './premium-access.service';
 import crypto from "crypto";
 import { supabase } from "../supabase";
-import { pgCreateOrder } from "./cashfree-pg.service";
+import { pgCreateOrder, pgFetchOrder } from "./cashfree-pg.service";
 import { getFrontendBaseUrl } from "./cashfree-config";
 import { incrementCouponUsage } from "../controllers/coupon.controller";
 import { syncOnboardedUserToMailchimp } from "./mailchimpAudience.service";
@@ -127,11 +127,15 @@ export const createOrderForPlanService = async (params: {
     plan_code: planRow.plan_code,
   };
 
-  // if (reservation?.existingOrder) return { selected: { ...selected, amount: Number(reservation.existingOrder.order_amount) }, order: reservation.existingOrder };
-  // // Handle free tier or zero-amount subscription
-  // if (params.is_free || params.discount_amount === 0) {
-  //   const startDate = new Date();
-  //   const startDateStr = indiaToday(startDate);
+  if (reservation?.existingOrder && reservation.existingOrder.order_status === "ACTIVE") {
+    if (Number(reservation.existingOrder.order_amount) === selected.amount) {
+      return {
+        selected: { ...selected, amount: Number(reservation.existingOrder.order_amount) },
+        order: reservation.existingOrder,
+      };
+    }
+  }
+
   const resolvedCouponId = await couponIdForCode();
 
   // Handle free tier or zero-amount subscription
@@ -237,9 +241,9 @@ export const createOrderForPlanService = async (params: {
   }
 
   // Normal paid flow
-  const orderId = reservation ? introOrderId(transactionId, reservation.createdAt) : `order_${Date.now()}_${crypto.randomBytes(6).toString("hex")}`;
+  let orderId = reservation ? introOrderId(transactionId, reservation.createdAt) : `order_${Date.now()}_${crypto.randomBytes(6).toString("hex")}`;
   const frontendUrl = getFrontendBaseUrl();
-  const returnUrl =
+  let returnUrl =
     params.return_url || `${frontendUrl}/payment/success?order_id=${orderId}`;
 
   const request = {
@@ -267,7 +271,37 @@ export const createOrderForPlanService = async (params: {
     },
   };
 
-  const response = await pgCreateOrder(request);
+  let response: any;
+  try {
+    response = await pgCreateOrder(request);
+  } catch (createErr: any) {
+    const errData = createErr?.response?.data;
+    if (errData?.code === "order_already_exists") {
+      // 1. Try to fetch the existing order from Cashfree
+      try {
+        const existingOrderResp = await pgFetchOrder(orderId);
+        const existingOrderData = existingOrderResp?.data || existingOrderResp;
+        if (
+          existingOrderData &&
+          existingOrderData.order_status === "ACTIVE" &&
+          Number(existingOrderData.order_amount) === selected.amount
+        ) {
+          return { selected, order: existingOrderData };
+        }
+      } catch {
+        // ignore fetch error and generate a new order id
+      }
+
+      // 2. If existing order is not active or amount changed, create with a fresh unique order ID
+      orderId = `core_${transactionId.replace(/-/g, "")}_${Date.now()}`;
+      request.order_id = orderId;
+      request.order_meta.return_url =
+        params.return_url || `${frontendUrl}/payment/success?order_id=${orderId}`;
+      response = await pgCreateOrder(request);
+    } else {
+      throw createErr;
+    }
+  }
   const pendingPaymentBase: any = {
     payer_email: params.customer_email || null,
     transaction_status: "PENDING",

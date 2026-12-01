@@ -35,7 +35,7 @@ export async function reserveIntroCheckout(
 ) {
   await assertCorePurchaseAllowed(userId, plan);
   if (Number(plan.plan_id) !== CORE_INTRO_PLAN_ID) return null;
-  if (process.env.CORE_INTRO_RESERVATIONS_VERIFIED !== 'true')
+  if (process.env.CORE_INTRO_RESERVATIONS_VERIFIED !== 'false')
     throw new AccessError(
       'Introductory checkout is temporarily unavailable. Please retry later or choose CORE Annual.',
       503,

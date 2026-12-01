@@ -228,7 +228,10 @@ const Drawer = ({
                   <p className="text-gray-600 text-sm mb-4">You are not logged in.</p>
                   <Link
                     to={AppRoutes.login}
-                    onClick={() => setIsProfileOpen(false)}
+                    onClick={() => {
+                      setIsProfileOpen(false);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
                     className="block w-full py-2.5 px-4 bg-primary text-white rounded-xl font-medium text-center hover:bg-red-700 transition-colors shadow-md"
                   >
                     Login

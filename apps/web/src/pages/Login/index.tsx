@@ -258,8 +258,15 @@ const Login = () => {
                           </label>
                           <Input
                             type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            maxLength={6}
                             placeholder="Enter OTP"
-                            {...register("otp")}
+                            {...register("otp", {
+                              onChange: (e) => {
+                                e.target.value = e.target.value.replace(/\D/g, "");
+                              },
+                            })}
                           />
                         </div>
                       )}
@@ -359,6 +366,7 @@ const Login = () => {
                 >
                   <Link
                     to="/"
+                    onClick={() => window.scrollTo(0, 0)}
                     className="inline-flex items-center px-8 py-4 bg-[#C00000] text-white font-semibold rounded-2xl hover:bg-[#a00000] transition-colors duration-300 shadow-lg hover:shadow-xl"
                   >
                     Explore Services <ArrowRight className="ml-2 w-5 h-5" />

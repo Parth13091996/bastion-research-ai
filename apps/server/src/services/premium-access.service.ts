@@ -51,9 +51,18 @@ export function approvedCorePlan(plan: any): boolean {
       Number(plan?.duration_months) === 12)
   );
 }
+const BLOCKED_STATUSES = new Set(['inactive', 'suspended', 'blocked', 'disabled']);
+const isAllowedStaff = (user: any) =>
+  Boolean(
+    user &&
+      !BLOCKED_STATUSES.has(user.status) &&
+      (user.role === 'admin' || (user.role === 'employee' && user.status === 'active')),
+  );
+
 export function hasPremiumAccess(user: any, plan: any, now = new Date()): boolean {
-  if (!user || user.status !== 'active') return false;
-  if (user.role === 'admin' || user.role === 'employee') return true;
+  if (!user) return false;
+  if (isAllowedStaff(user)) return true;
+  if (user.status !== 'active') return false;
   if (
     user.role !== 'core_subscriber' ||
     !approvedCorePlan(plan) ||
@@ -67,7 +76,7 @@ export function hasPremiumAccess(user: any, plan: any, now = new Date()): boolea
   return !!start && !!end && start <= today && today <= end && start <= end;
 }
 export async function accessForUser(user: any) {
-  if (user?.status === 'active' && ['admin', 'employee'].includes(user.role))
+  if (isAllowedStaff(user))
     return { premium: true, plan: null };
   let plan: any = null;
   if (user?.plan_id) {

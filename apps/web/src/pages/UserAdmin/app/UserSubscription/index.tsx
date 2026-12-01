@@ -56,7 +56,10 @@ const Subscription = () => {
     useState<PanVerificationSummary | null>(null);
 
   const userPan = (user?.pan_card_number || "").toUpperCase();
-  const hasSignedAgreement = user?.status === "agreement_signed";
+  const hasSignedAgreement =
+    user?.status === "agreement_signed" ||
+    user?.status === "active" ||
+    Boolean((user as any)?.agreement_signed_at);
   const hasDigioDocuments = Array.isArray((user as any)?.digio_documents)
     ? (user as any).digio_documents.length > 0
     : false;
@@ -166,6 +169,14 @@ const Subscription = () => {
 
   const startUpgradeFlow = (plan: Plan) => {
     setPendingPlan(plan);
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem("selectedPlan", String(plan.code || plan.plan_id || ""));
+        if (plan.plan_code) {
+          localStorage.setItem("selectedPlanCode", String(plan.plan_code));
+        }
+      } catch {}
+    }
     setUpgradeForm((prev) => ({
       ...prev,
       panCard: userPan,
@@ -249,12 +260,21 @@ const Subscription = () => {
 
       toast.success("PAN verified successfully");
 
+      if (pendingPlan && typeof window !== "undefined") {
+        try {
+          localStorage.setItem("selectedPlan", String(pendingPlan.code || pendingPlan.plan_id || ""));
+          if (pendingPlan.plan_code) {
+            localStorage.setItem("selectedPlanCode", String(pendingPlan.plan_code));
+          }
+        } catch {}
+      }
+
       await updateUser(String(user.id), {
         pan_card_number: pan,
       });
       setUpgradeForm((prev) => ({ ...prev, panCard: pan }));
       await refetchUser();
-      setKycStep(hasDigioDocuments ? "payment" : "agreement");
+      setKycStep("payment");
     } catch (err: any) {
       const message =
         err?.response?.data?.error || err?.message || "Failed to update PAN";
@@ -283,7 +303,7 @@ const Subscription = () => {
 
   const handlePaymentBack = () => {
     setPaymentError(null);
-    setKycStep(hasDigioDocuments ? "kyc" : "agreement");
+    setKycStep("kyc");
   };
 
   const handlePaymentClose = () => {
@@ -319,14 +339,28 @@ const Subscription = () => {
     const isPaidPlan =
       selectedPlan.amount > 0 && selectedPlan.plan_code !== "freemium";
 
-    const upgradingFromFreeToPaid = onFreePlan && isPaidPlan;
-    const shouldRunKycAndAgreementFlow =
-      (upgradingFromFreeToPaid || (isPaidPlan && !hasKyc)) &&
-      !opts?.bypassKyc &&
-      !hasSignedAgreement;
+    if (isPaidPlan) {
+      setPendingPlan(selectedPlan);
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem("selectedPlan", String(selectedPlan.code || selectedPlan.plan_id || ""));
+          if (selectedPlan.plan_code) {
+            localStorage.setItem("selectedPlanCode", String(selectedPlan.plan_code));
+          }
+        } catch {}
+      }
+      setPaymentError(null);
+      setPaymentLoading(false);
+      setKycError(null);
+      setKycSubmitting(false);
 
-    if (shouldRunKycAndAgreementFlow) {
-      startUpgradeFlow(selectedPlan);
+      if (!hasKyc && !opts?.bypassKyc) {
+        startUpgradeFlow(selectedPlan);
+        return;
+      }
+
+      setKycStep("payment");
+      setKycModalOpen(true);
       return;
     }
 
@@ -478,9 +512,13 @@ const Subscription = () => {
               city: user?.city || "",
               pinCode: user?.pin_code || "",
               company: user?.company || "",
-              panCard: upgradeForm.panCard,
-              panVerification: kycVerification,
-              agreeToTerms: upgradeForm.agreeToTerms,
+              panCard: upgradeForm.panCard || userPan,
+              panVerification:
+                kycVerification ||
+                (PAN_REGEX.test(upgradeForm.panCard || userPan)
+                  ? { valid: true }
+                  : null),
+              agreeToTerms: true,
               selectedPlan: pendingPlan?.code || "",
               role: user?.role,
             }}

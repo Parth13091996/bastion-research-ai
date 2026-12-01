@@ -24,6 +24,7 @@ export type Settings = {
   aisensy_campaign_name?: string;
   mailchimp_webinar_date?: string;
   mailchimp_webinar_time?: string;
+  webinar_password?: string;
 };
 
 export type PublicSettings = {
@@ -38,6 +39,7 @@ export type PublicSettings = {
   /** yyyy-MM-dd / HH:mm from Admin → Webinar — Mailchimp */
   mailchimp_webinar_date?: string;
   mailchimp_webinar_time?: string;
+  webinar_password?: string;
 };
 
 let publicSettingsCache: PublicSettings | null = null;
