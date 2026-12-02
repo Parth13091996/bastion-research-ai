@@ -103,12 +103,24 @@ export async function uploadToSupabase({
   const subdir = dir || category;
   const storagePath = `${subdir}/${filename}`;
 
-  const { error: uploadError } = await supabase.storage
+  let { error: uploadError } = await supabase.storage
     .from(bucket)
     .upload(storagePath, file.buffer, {
       contentType: file.mimetype,
       upsert: true,
     });
+
+  if (uploadError && /bucket not found/i.test(uploadError.message || "")) {
+    await supabase.storage.createBucket(bucket, { public: !restricted });
+    const retry = await supabase.storage
+      .from(bucket)
+      .upload(storagePath, file.buffer, {
+        contentType: file.mimetype,
+        upsert: true,
+      });
+    uploadError = retry.error;
+  }
+
   if (uploadError) throw new Error(uploadError.message || "Upload failed");
 
   const {

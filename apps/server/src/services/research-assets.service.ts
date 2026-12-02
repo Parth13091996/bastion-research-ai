@@ -3,6 +3,7 @@ import { Request, Response } from 'express';
 import axios from 'axios';
 import { supabase } from '../supabase';
 import { isFreemium, requestAccess } from './premium-access.service';
+import { parseVimeoVideo } from './video-url.service';
 
 const embeddedFields = new Set(['content', 'contents', 'description']);
 export const resourceUrls = (text: string) =>
@@ -13,7 +14,6 @@ const fields = new Set([
   'exit_rationale',
   'pdf_url',
   'stock_recommendation_url',
-  'video',
 ]);
 const tables: Record<string, string> = {
   recommendations: 'recommendations',
@@ -45,40 +45,38 @@ export function protectResearchLinks(
   kind: string,
   id: string,
   path: string[] = [],
+  apiBase?: string,
 ): any {
   if (Array.isArray(value))
-    return value.map((v, i) => protectResearchLinks(v, kind, id, [...path, String(i)]));
+    return value.map((v, i) => protectResearchLinks(v, kind, id, [...path, String(i)], apiBase));
   if (value && typeof value === 'object')
     return Object.fromEntries(
       Object.entries(value).map(([key, v]) => [
         key,
-        protectResearchLinks(v, kind, id, [...path, key]),
+        protectResearchLinks(v, kind, id, [...path, key], apiBase),
       ]),
     );
+  const resolvedBase = (
+    apiBase ||
+    process.env.PUBLIC_API_URL ||
+    'https://dev-api.bastionresearch.in'
+  ).replace(/\/$/, '');
   if (
     typeof value === 'string' &&
     fields.has(path[path.length - 1]) &&
     /^(https?:\/\/|supabase:\/\/)/.test(value)
   ) {
-    const base = (process.env.PUBLIC_API_URL || 'https://dev-api.bastionresearch.in').replace(
-      /\/$/,
-      '',
-    );
-    return `${base}/api/research-assets/${kind}/${encodeURIComponent(id)}?field=${encodeURIComponent(path.join('.'))}`;
+    return `${resolvedBase}/api/research-assets/${kind}/${encodeURIComponent(id)}?field=${encodeURIComponent(path.join('.'))}`;
   }
   if (typeof value === 'string' && embeddedFields.has(path[path.length - 1])) {
     let output = value;
     for (const url of resourceUrls(value))
       if (storageLocation(url)?.path.toLowerCase().endsWith('.pdf')) {
-        const base = (process.env.PUBLIC_API_URL || 'https://dev-api.bastionresearch.in').replace(
-          /\/$/,
-          '',
-        );
         const asset = crypto.createHash('sha256').update(url).digest('hex');
         output = output
           .split(url)
           .join(
-            `${base}/api/research-assets/${kind}/${encodeURIComponent(id)}?field=${encodeURIComponent(path.join('.'))}&asset=${asset}`,
+            `${resolvedBase}/api/research-assets/${kind}/${encodeURIComponent(id)}?field=${encodeURIComponent(path.join('.'))}&asset=${asset}`,
           );
       }
     return output;
@@ -160,8 +158,28 @@ export async function getResearchAsset(req: Request, res: Response) {
       /^https:\/\/(?:(?:www\.)?(?:youtube\.com|youtu\.be|loom\.com|vimeo\.com)|player\.vimeo\.com)\//.test(
         value,
       )
-    )
+    ) {
+      const vimeo = parseVimeoVideo(value);
+      if (vimeo) {
+        return res.redirect(302, vimeo.embedUrl);
+      }
+      if (/^https:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\//.test(value)) {
+        try {
+          const u = new URL(value);
+          const ytId =
+            u.searchParams.get('v') ||
+            (u.hostname.toLowerCase() === 'youtu.be'
+              ? u.pathname.split('/').filter(Boolean)[0]
+              : u.pathname.split('/').filter(Boolean).pop());
+          if (ytId) {
+            return res.redirect(302, `https://www.youtube.com/embed/${ytId}`);
+          }
+        } catch {
+          // fallback to original value
+        }
+      }
       return res.redirect(302, value);
+    }
     return res.status(400).json({ message: 'Unsupported resource location' });
   } catch {
     return res.status(503).json({ message: 'Unable to load resource' });

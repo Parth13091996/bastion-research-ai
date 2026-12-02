@@ -65,6 +65,8 @@ const SingleRecommendation = () => {
           selectedPerformanceItem?.business_note ?? stock.business_note,
         quick_bite: selectedPerformanceItem?.quick_bite ?? stock.quick_bite,
         video: selectedPerformanceItem?.video ?? stock.video,
+        video_password:
+          selectedPerformanceItem?.video_password ?? stock.video_password,
         exit_rationale:
           selectedPerformanceItem?.exit_rationale ?? stock.exit_rationale,
         quarterly_update:
