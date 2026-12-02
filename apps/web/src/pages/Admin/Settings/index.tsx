@@ -566,17 +566,17 @@ const AdminSettings = () => {
 
       <Card className="mt-8">
         <CardHeader>
-          <CardTitle>Webinar — Password</CardTitle>
+          <CardTitle>Webinar & Recommendation — Password</CardTitle>
           <CardDescription>
-            Set a password for premium webinars. This password will be shown to users above the webinar video.
+            Set a password for premium webinars and recommendation. This password will be shown to users above the webinar and recommendation video.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="webinar-password">Webinar Password</Label>
+            <Label htmlFor="webinar-password">Webinar & Recommendation Password</Label>
             <Input
               id="webinar-password"
-              placeholder="Enter webinar password (optional)"
+              placeholder="Enter webinar and recommendation password (optional)"
               value={form.webinar_password || ""}
               onChange={(e) => set("webinar_password", e.target.value)}
             />

@@ -1,6 +1,7 @@
 import { isFreemium, requestAccess } from '../services/premium-access.service';
 import { protectResearchLinks } from '../services/research-assets.service';
-import { normalizeVideoUrl } from '../services/video-url.service';
+import { normalizeVideoUrl, parseVimeoVideo } from '../services/video-url.service';
+import { getSettingsData as getSiteSettingsData } from './settings.controller';
 import { Request, Response } from "express";
 import { uploadToSupabase } from "../services/upload.service";
 import { supabase } from "../supabase";
@@ -25,7 +26,12 @@ export const getRecommendations = async (req: Request, res: Response) => {
       user && !isBlocked && (user.role === 'admin' || (user.role === 'employee' && user.status === 'active'))
     );
     const manage = req.query.manage === 'true' && isAllowedStaff;
-    return res.status(200).set('Cache-Control', 'private, no-store').json(manage ? rows : rows.map(row => protectResearchLinks(row, 'recommendations', row.company_symbol)));
+    const host = req.get("host") || "";
+    const isLocalHost = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host);
+    const apiBase = isLocalHost
+      ? `${req.protocol}://${host}`
+      : process.env.PUBLIC_API_URL || `${req.protocol}://${host}`;
+    return res.status(200).set('Cache-Control', 'private, no-store').json(manage ? rows : rows.map(row => protectResearchLinks(row, 'recommendations', row.company_symbol, [], apiBase)));
   } catch { return res.status(503).json({ message: 'Unable to verify access' }); }
 };
 
@@ -144,7 +150,40 @@ export const getRecommendationByCompanySymbol = async (
   }
   try {
     if (!(await requestAccess(req)).premium && !isFreemium(data.tags)) return res.status((req as any).user ? 403 : 401).json({ message: 'An active CORE subscription is required.' });
-    return res.status(200).set('Cache-Control', 'private, no-store').json(protectResearchLinks(data, 'recommendations', companySymbol));
+    const host = req.get("host") || "";
+    const isLocalHost = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host);
+    const apiBase = isLocalHost
+      ? `${req.protocol}://${host}`
+      : process.env.PUBLIC_API_URL || `${req.protocol}://${host}`;
+    const protectedData = protectResearchLinks(data, 'recommendations', companySymbol, [], apiBase);
+
+    const siteSettings = await getSiteSettingsData().catch(() => ({}));
+    const webinarPassword =
+      typeof (siteSettings as any)?.webinar_password === "string"
+        ? (siteSettings as any).webinar_password.trim()
+        : "";
+
+    if (webinarPassword) {
+      if (parseVimeoVideo((data as any)?.video)) {
+        protectedData.video_password = webinarPassword;
+      }
+      if (
+        Array.isArray(data?.stock_performance_url) &&
+        Array.isArray(protectedData?.stock_performance_url)
+      ) {
+        protectedData.stock_performance_url = protectedData.stock_performance_url.map(
+          (item: any, idx: number) => {
+            const rawVideo = data.stock_performance_url[idx]?.video;
+            if (item && typeof item === "object" && parseVimeoVideo(rawVideo)) {
+              return { ...item, video_password: webinarPassword };
+            }
+            return item;
+          }
+        );
+      }
+    }
+
+    return res.status(200).set('Cache-Control', 'private, no-store').json(protectedData);
   } catch { return res.status(503).json({ message: 'Unable to verify access' }); }
 };
 
@@ -286,13 +325,14 @@ export const upsertRecommendationByCompany = async (
     if (!Array.isArray(quarterly_update)) quarterly_update = [];
     if (!Array.isArray(announcements_and_update)) announcements_and_update = [];
 
+    const isProxyAssetUrl = (val: unknown) =>
+      typeof val === "string" && val.includes("/api/research-assets/");
+
     let videoFallback: string | undefined = body.video;
-    if (videoFallback && !primaryIteration.video) {
+    if (videoFallback && !isProxyAssetUrl(videoFallback) && !primaryIteration.video) {
       primaryIteration.video = videoFallback;
     }
     if (Array.isArray(stock_performance_url)) {
-      const isProxyAssetUrl = (val: unknown) =>
-        typeof val === "string" && val.includes("/api/research-assets/");
 
       const needsExistingRow = stock_performance_url.some(
         (iter: any) =>
