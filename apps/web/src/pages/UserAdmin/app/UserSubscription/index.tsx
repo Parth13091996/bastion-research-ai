@@ -175,7 +175,7 @@ const Subscription = () => {
         if (plan.plan_code) {
           localStorage.setItem("selectedPlanCode", String(plan.plan_code));
         }
-      } catch {}
+      } catch { }
     }
     setUpgradeForm((prev) => ({
       ...prev,
@@ -266,7 +266,7 @@ const Subscription = () => {
           if (pendingPlan.plan_code) {
             localStorage.setItem("selectedPlanCode", String(pendingPlan.plan_code));
           }
-        } catch {}
+        } catch { }
       }
 
       await updateUser(String(user.id), {
@@ -347,7 +347,7 @@ const Subscription = () => {
           if (selectedPlan.plan_code) {
             localStorage.setItem("selectedPlanCode", String(selectedPlan.plan_code));
           }
-        } catch {}
+        } catch { }
       }
       setPaymentError(null);
       setPaymentLoading(false);
@@ -468,6 +468,11 @@ const Subscription = () => {
               : undefined
         }
         className={kycStep === "kyc" ? "sm:max-w-lg" : "sm:max-w-3xl"}
+        onOpenAutoFocus={(e) => {
+          if (kycStep === "payment" && window.innerWidth < 768) {
+            e.preventDefault();
+          }
+        }}
       >
         {kycStep === "kyc" ? (
           <KycStep

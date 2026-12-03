@@ -262,6 +262,7 @@
 }
 
 @media only screen and (max-width: 480px) {
+
   .simple-editor-content td,
   .simple-editor-content [id^="b"] .mceTextBlockContainer {
     padding: 12px 0 !important;
@@ -354,6 +355,17 @@
 @media (max-width: 2000px) {
   .plan-wrapper {
     flex-direction: column;
-    gap: 10px; /* optional spacing */
+    gap: 10px;
+    /* optional spacing */
+  }
+}
+
+/* Prevent iOS Safari auto-zoom when focusing inputs with font-size < 16px on mobile */
+@media screen and (max-width: 767px) {
+
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
   }
 }

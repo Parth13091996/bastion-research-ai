@@ -175,17 +175,28 @@ export async function fetchSingleRecommendationGraphSheetData(
 ): Promise<PBRow[]> {
   const parsed = new URL(sheetUrl, window.location.origin);
   const ownApi = new URL(import.meta.env.VITE_API_BASE_URL || 'https://dev-api.bastionresearch.in', window.location.origin);
-  const protectedResource = parsed.origin === ownApi.origin && parsed.pathname.startsWith('/api/research-assets/recommendations/');
-  const sheetInfo = protectedResource ? { sheetId: '', gid: '' } : extractSheetInfo(sheetUrl);
-  if (!sheetInfo) {
-    throw new Error("Invalid Google Sheets URL");
-  }
-  const { sheetId, gid } = sheetInfo;
-  const url = `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}`;
+  const protectedResource =
+    (parsed.origin === ownApi.origin || parsed.origin === window.location.origin) &&
+    parsed.pathname.startsWith('/api/research-assets/');
 
-  const res = await fetch(url);
-  if (!res.ok) throw new Error("Failed to fetch PB Fintech sheet");
-  const csv = await res.text();
+  let csv: string;
+  if (protectedResource) {
+    const res = await api.get<string>(`${parsed.pathname}${parsed.search}`, {
+      responseType: 'text',
+    });
+    csv = typeof res.data === 'string' ? res.data : String(res.data ?? '');
+  } else {
+    const sheetInfo = extractSheetInfo(sheetUrl);
+    if (!sheetInfo) {
+      throw new Error("Invalid Google Sheets URL");
+    }
+    const { sheetId, gid } = sheetInfo;
+    const url = `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}`;
+
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("Failed to fetch recommendation chart sheet");
+    csv = await res.text();
+  }
   const lines = csv.split(/\r?\n/).filter((l) => l.trim().length > 0);
 
   let headerIndex = -1;
@@ -287,13 +298,13 @@ export function formatMonthYear(dateStr: string) {
 
 
 
-export function getGraphData(externalRows: PBRow[]): Array<{
+export function getGraphData(externalRows: PBRow[] | null): Array<{
   date: string;
   "Stock NAV": number | null;
   "Index NAV": number | null;
   Action: number | null;
   actualDate: string;
-}> | null {
+}> {
   if (externalRows && Array.isArray(externalRows) && externalRows.length) {
     const first = externalRows[0] || {};
     const dateKey = Object.keys(first).find(
@@ -341,30 +352,7 @@ export function getGraphData(externalRows: PBRow[]): Array<{
       }
     );
   }
-  // fallback default (if needed)
-  return [
-    {
-      date: "Jan 2024",
-      "Stock NAV": 92,
-      "Index NAV": 80,
-      Action: 1,
-      actualDate: String(new Date()),
-    },
-    {
-      date: "Feb 2024",
-      "Stock NAV": 96,
-      "Index NAV": 95,
-      Action: 1,
-      actualDate: String(new Date()),
-    },
-    {
-      date: "Mar 2024",
-      "Stock NAV": 100,
-      "Index NAV": 100,
-      Action: 1,
-      actualDate: String(new Date()),
-    },
-  ];
+  return [];
 }
 
 export const parseAnyDate = (d: string) => {
@@ -378,7 +366,7 @@ export const parseAnyDate = (d: string) => {
 
 
 
-export const getFilteredData = (externalRows: PBRow[], timeRange: string) => {
+export const getFilteredData = (externalRows: PBRow[] | null, timeRange: string) => {
   const allData = getGraphData(externalRows)
   if (!Array.isArray(allData)) return [];
   let cutoff: Date;

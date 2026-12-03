@@ -32,6 +32,9 @@ const SingleRecommendation = () => {
   const [timeRange, setTimeRange] = useState("ALL");
   const { stocks, loading } = useSheetStocks(true);
   const [externalRows, setExternalRows] = useState<PBRow[] | null>(null);
+  const [chartLoading, setChartLoading] = useState(false);
+  const [chartError, setChartError] = useState<string | null>(null);
+  const [chartRetryKey, setChartRetryKey] = useState(0);
   const [selectedPerformanceIndex, setSelectedPerformanceIndex] =
     useState<number>(0);
   const isMobile = useIsMobile();
@@ -132,17 +135,34 @@ const SingleRecommendation = () => {
         : null;
 
     if (currentItem && currentItem.stock_recommendation_url) {
+      setChartLoading(true);
+      setChartError(null);
       fetchSingleRecommendationGraphSheetData(
         currentItem.stock_recommendation_url as string
       )
         .then((rows) => {
-          if (!cancelled) setExternalRows(rows);
+          if (!cancelled) {
+            setExternalRows(rows);
+            setChartError(null);
+          }
         })
         .catch((error) => {
-          if (!cancelled) setExternalRows(null);
+          if (!cancelled) {
+            setExternalRows(null);
+            setChartError(
+              error?.response?.data?.message ||
+                error?.message ||
+                "Failed to load performance chart data."
+            );
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setChartLoading(false);
         });
     } else {
       setExternalRows(null);
+      setChartError(null);
+      setChartLoading(false);
     }
     return () => {
       cancelled = true;
@@ -152,6 +172,7 @@ const SingleRecommendation = () => {
     stock?.name,
     stock?.stock_performance_url,
     selectedPerformanceIndex,
+    chartRetryKey,
   ]);
 
   const announcements = Array.isArray(
@@ -224,6 +245,9 @@ const SingleRecommendation = () => {
                   timeRange={timeRange}
                   setTimeRange={setTimeRange}
                   data={getFilteredData(externalRows, timeRange)}
+                  loading={chartLoading}
+                  error={chartError}
+                  onRetry={() => setChartRetryKey((k) => k + 1)}
                 />
               </div>
               <ResourcesQuarterly

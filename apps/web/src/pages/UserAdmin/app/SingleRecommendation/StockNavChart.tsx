@@ -17,6 +17,9 @@ const StockNavChart=({
     setTimeRange,
     isMobile,
     stock,
+    loading = false,
+    error = null,
+    onRetry,
   }: {
     data: Array<{
       date: string;
@@ -29,8 +32,11 @@ const StockNavChart=({
     setTimeRange: (range: string) => void;
     isMobile: boolean;
     stock: any;
+    loading?: boolean;
+    error?: string | null;
+    onRetry?: () => void;
   }) =>{
-    if (!Array.isArray(data)) return null;
+    if (!Array.isArray(data) && !loading && !error) return null;
   
     return (
       <div className="bg-white rounded-xl shadow-sm p-6">
@@ -57,6 +63,28 @@ const StockNavChart=({
             ))}
           </div>
         </div>
+        {loading ? (
+          <div className="flex items-center justify-center h-[400px]">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+          </div>
+        ) : error ? (
+          <div className="flex flex-col items-center justify-center h-[400px] text-center gap-3 px-4">
+            <p className="text-sm text-red-600">{error}</p>
+            {onRetry && (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="px-4 py-1.5 text-xs font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+              >
+                Retry
+              </button>
+            )}
+          </div>
+        ) : !data || data.length === 0 ? (
+          <div className="flex items-center justify-center h-[400px] text-sm text-gray-500">
+            No performance data available.
+          </div>
+        ) : (
         <div className={isMobile ? "overflow-x-auto" : "overflow-hidden"}>
           <LineChart width={550} height={400} data={data}>
             <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
@@ -101,6 +129,7 @@ const StockNavChart=({
             />
           </LineChart>
         </div>
+        )}
       </div>
     );
   }

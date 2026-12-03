@@ -18,6 +18,7 @@ const RegisterStep: React.FC<RegisterStepProps> = ({
   nextStep,
 }) => {
   const isSubmittingRef = useRef(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [cooldownSeconds, setCooldownSeconds] = useState<number | null>(() => {
     if (typeof window === "undefined") return null;
@@ -316,15 +317,25 @@ const RegisterStep: React.FC<RegisterStepProps> = ({
           <label className="block text-sm font-medium text-gray-700 mb-1">
             Confirm Password*
           </label>
-          <input
-            type="password"
-            value={formData.confirmPassword}
-            onChange={(e) => handleFieldChange("confirmPassword", e.target.value)}
-            onBlur={() => handleFieldBlur("confirmPassword")}
-            className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 ${fieldErrors.confirmPassword ? "border-red-500" : "border-gray-300"
-              }`}
-            placeholder="Confirm password"
-          />
+          <div className="relative">
+            <input
+              type={showConfirmPassword ? "text" : "password"}
+              value={formData.confirmPassword}
+              onChange={(e) => handleFieldChange("confirmPassword", e.target.value)}
+              onBlur={() => handleFieldBlur("confirmPassword")}
+              className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 pr-10 ${fieldErrors.confirmPassword ? "border-red-500" : "border-gray-300"
+                }`}
+              placeholder="Confirm password"
+            />
+            <button
+              type="button"
+              onClick={() => setShowConfirmPassword((prev) => !prev)}
+              className="absolute right-3 top-1/2 transform -translate-y-1/2"
+              aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+            >
+              {showConfirmPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+            </button>
+          </div>
           {fieldErrors.confirmPassword && (
             <p className="text-red-500 text-xs mt-1">{fieldErrors.confirmPassword}</p>
           )}

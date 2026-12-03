@@ -34,8 +34,8 @@ const PaymentStep: React.FC<PaymentStepProps> = ({
       ? selectedPlan
       : null) ||
     (formData?.selectedPlan &&
-    formData?.selectedPlan !== "1" &&
-    formData?.selectedPlan !== "freemium"
+      formData?.selectedPlan !== "1" &&
+      formData?.selectedPlan !== "freemium"
       ? formData?.selectedPlan
       : null) ||
     (storedPlanCode && storedPlanCode !== "freemium"
@@ -59,11 +59,11 @@ const PaymentStep: React.FC<PaymentStepProps> = ({
     ) ||
     (activePlanCode && activePlanCode !== "1" && activePlanCode !== "freemium"
       ? plans.find(
-          (p) =>
-            p.code === activePlanCode ||
-            p.plan_code === activePlanCode ||
-            String(p.code) === String(activePlanCode)
-        )
+        (p) =>
+          p.code === activePlanCode ||
+          p.plan_code === activePlanCode ||
+          String(p.code) === String(activePlanCode)
+      )
       : null) ||
     plans.find((p) => p.plan_code === "core_annual") ||
     plans.find((p) => p.plan_code === "core") ||
@@ -216,38 +216,38 @@ const PaymentStep: React.FC<PaymentStepProps> = ({
   const isFreeOrZero = finalAmount === 0 || selectedPlanDetails?.code === "1";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6 w-full min-w-0">
       <div className="text-center">
-        <h2 className="text-xl font-semibold text-gray-900 mb-2">
+        <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-1 sm:mb-2">
           Complete Payment
         </h2>
-        <p className="text-gray-600 text-sm">
+        <p className="text-gray-600 text-xs sm:text-sm">
           Secure payment to activate your account
         </p>
       </div>
 
       {selectedPlanDetails && (
-        <div className="border rounded-lg p-4 bg-gray-50">
-          <h3 className="text-center text-lg font-semibold mb-3">
+        <div className="border rounded-lg p-3 sm:p-4 bg-gray-50">
+          <h3 className="text-center text-base sm:text-lg font-semibold mb-2 sm:mb-3">
             Payment Summary
           </h3>
 
-          <div className="text-center text-sm text-gray-700 mb-4">
+          <div className="text-center text-xs sm:text-sm text-gray-700 mb-3 sm:mb-4 break-words">
             Your currently selected plan :
             <span className="font-semibold"> {selectedPlanDetails.name}</span>
           </div>
 
-          <div className="flex justify-between items-center mb-2">
+          <div className="flex justify-between items-center gap-2 text-sm sm:text-base mb-2">
             <span>Plan Amount</span>
-            <span className="font-semibold">
+            <span className="font-semibold shrink-0">
               {formatMoney(selectedPlanDetails.amount)}
             </span>
           </div>
 
           {appliedCoupon && (
-            <div className="flex justify-between items-center text-xs text-green-700 mb-2">
+            <div className="flex justify-between items-center gap-2 text-xs text-green-700 mb-2">
               <span>Discount ({appliedCoupon.coupon_code})</span>
-              <span>
+              <span className="shrink-0">
                 -
                 {formatMoney(
                   calculateDiscount(appliedCoupon, selectedPlanDetails.amount)
@@ -258,34 +258,34 @@ const PaymentStep: React.FC<PaymentStepProps> = ({
 
           <hr className="my-2" />
 
-          <div className="flex justify-between items-center font-semibold">
+          <div className="flex justify-between items-center gap-2 text-sm sm:text-base font-semibold">
             <span>Final Payable Amount</span>
-            <span>{formatMoney(finalAmount)}</span>
+            <span className="shrink-0">{formatMoney(finalAmount)}</span>
           </div>
         </div>
       )}
 
       {/* Coupon Code Input */}
-      <div className="border rounded-lg p-4 bg-white">
+      <div className="border rounded-lg p-3 sm:p-4 bg-white">
         <div className="flex items-center mb-2">
-          <Tag size={16} className="text-gray-500 mr-2" />
+          <Tag size={16} className="text-gray-500 mr-2 shrink-0" />
           <span className="text-sm font-medium text-gray-700">Coupon Code</span>
         </div>
 
         {!appliedCoupon ? (
-          <div className="flex gap-2">
+          <div className="flex gap-2 w-full min-w-0">
             <input
               type="text"
               placeholder="Enter coupon code"
               value={couponCode}
               onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-              className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="flex-1 min-w-0 w-full px-3 py-2 text-base sm:text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               disabled={isValidatingCoupon || isFreeOrZero}
             />
             <button
               onClick={validateCoupon}
               disabled={isValidatingCoupon || !couponCode.trim()}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center"
+              className="shrink-0 px-3 sm:px-4 py-2 bg-blue-600 text-white text-sm sm:text-base rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center justify-center"
             >
               {isValidatingCoupon ? (
                 <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -295,13 +295,13 @@ const PaymentStep: React.FC<PaymentStepProps> = ({
             </button>
           </div>
         ) : (
-          <div className="flex items-center justify-between bg-green-50 border border-green-200 rounded-lg p-3">
-            <div className="flex items-center">
-              <Check size={16} className="text-green-600 mr-2" />
-              <span className="text-green-800 font-medium">
+          <div className="flex items-center justify-between gap-2 bg-green-50 border border-green-200 rounded-lg p-3">
+            <div className="flex items-center flex-wrap gap-1 min-w-0">
+              <Check size={16} className="text-green-600 mr-1 shrink-0" />
+              <span className="text-green-800 font-medium text-sm break-all">
                 {appliedCoupon.coupon_code} applied
               </span>
-              <span className="text-green-600 text-sm ml-2">
+              <span className="text-green-600 text-xs sm:text-sm">
                 (
                 {appliedCoupon.discount_type === "percentage"
                   ? `${appliedCoupon.discount_value}% off`
@@ -311,7 +311,7 @@ const PaymentStep: React.FC<PaymentStepProps> = ({
             </div>
             <button
               onClick={removeCoupon}
-              className="text-green-600 hover:text-green-800 p-1"
+              className="text-green-600 hover:text-green-800 p-1 shrink-0"
             >
               <X size={16} />
             </button>
@@ -325,18 +325,18 @@ const PaymentStep: React.FC<PaymentStepProps> = ({
 
       {error && <p className="text-red-500 text-sm text-center">{error}</p>}
 
-      <div className="flex space-x-3">
+      <div className="flex items-center gap-2 sm:gap-3">
         <button
           onClick={onBackHandler}
-          className="flex items-center px-4 py-2 text-gray-600 hover:text-gray-800"
+          className="flex items-center px-2 sm:px-4 py-2 text-sm sm:text-base text-gray-600 hover:text-gray-800 shrink-0"
         >
-          <ArrowLeft size={20} className="mr-1" /> Back
+          <ArrowLeft size={18} className="mr-1" /> Back
         </button>
 
         <button
           onClick={handlePayment}
           disabled={isLoading}
-          className="flex-1 bg-red-600 text-white py-2 px-4 rounded-lg hover:bg-red-700 transition-colors disabled:bg-gray-400"
+          className="flex-1 min-w-0 bg-red-600 text-white py-2 px-3 sm:px-4 text-sm sm:text-base rounded-lg hover:bg-red-700 transition-colors disabled:bg-gray-400"
         >
           {selectedPlanDetails?.code === "free"
             ? "Complete Signup"
