@@ -11,9 +11,11 @@ export const getCoupons = async (_: any, res: Response) => {
 
 export const createCoupon = async (req: Request, res: Response) => {
   const { coupon_code, discount_type, discount_value, expiry_date, max_uses, active } = req.body;
+  const normalizedCode =
+    typeof coupon_code === "string" ? coupon_code.trim().toUpperCase() : coupon_code;
   const { data, error } = await supabase
     .from("coupons")
-    .insert([{ coupon_code, discount_type, discount_value, expiry_date, active, max_uses }])
+    .insert([{ coupon_code: normalizedCode, discount_type, discount_value, expiry_date, active, max_uses }])
     .select();
 
   if (error) {
@@ -25,9 +27,11 @@ export const createCoupon = async (req: Request, res: Response) => {
 export const updateCoupon = async (req: Request, res: Response) => {
   const { id } = req.params;
   const { coupon_code, discount_type, discount_value, expiry_date, max_uses, active } = req.body;
+  const normalizedCode =
+    typeof coupon_code === "string" ? coupon_code.trim().toUpperCase() : coupon_code;
   const { data, error } = await supabase
     .from("coupons")
-    .update({ coupon_code, discount_type, discount_value, expiry_date, max_uses, active })
+    .update({ coupon_code: normalizedCode, discount_type, discount_value, expiry_date, max_uses, active })
     .eq("coupon_id", id)
     .select();
 
@@ -105,11 +109,46 @@ export const validateCoupon = async (req: Request, res: Response) => {
 
   const normalized = code.trim().toUpperCase();
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from("coupons")
     .select("*")
     .ilike("coupon_code", normalized)
     .maybeSingle();
+
+  // If query string had an unencoded '+' (decoded by Express as space), also check '+'
+  if (!error && !data && normalized.includes(" ")) {
+    const plusVariant = normalized.replace(/ /g, "+");
+    const retry = await supabase
+      .from("coupons")
+      .select("*")
+      .ilike("coupon_code", plusVariant)
+      .maybeSingle();
+    data = retry.data;
+    error = retry.error;
+  }
+
+  // Fallback for coupons stored with leading/trailing or multiple spaces in DB
+  if (!error && !data) {
+    const collapsed = normalized.replace(/\s+/g, " ");
+    const pattern = `%${collapsed.split(" ").join("%")}%`;
+    const { data: candidates, error: candError } = await supabase
+      .from("coupons")
+      .select("*")
+      .ilike("coupon_code", pattern)
+      .limit(20);
+    if (candError) {
+      error = candError;
+    } else if (Array.isArray(candidates)) {
+      data =
+        candidates.find(
+          (row: any) =>
+            String(row?.coupon_code || "")
+              .trim()
+              .replace(/\s+/g, " ")
+              .toUpperCase() === collapsed
+        ) || null;
+    }
+  }
 
   if (error) {
     return res.status(500).json({ error: error.message });
@@ -146,39 +185,84 @@ export const validateCoupon = async (req: Request, res: Response) => {
   res.status(200).json(data);
 };
 
-export const incrementCouponUsage = async (couponCode: string) => {
-  if (!couponCode || !couponCode.trim()) return;
+export const claimCouponUsage = async (couponCode: string) => {
+  if (!couponCode || !couponCode.trim()) return null;
   const normalized = couponCode.trim().toUpperCase();
 
-  // Fetch current coupon data
-  const { data: coupon, error: fetchError } = await supabase
-    .from("coupons")
-    .select("coupon_id, coupon_code, used_count, max_uses, active")
-    .ilike("coupon_code", normalized)
-    .maybeSingle();
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const { data: coupon, error: fetchError } = await supabase
+      .from("coupons")
+      .select("coupon_id, coupon_code, used_count, max_uses, active, expiry_date")
+      .ilike("coupon_code", normalized)
+      .maybeSingle();
 
-  if (fetchError || !coupon) {
-    console.warn(`Coupon ${couponCode} not found for incrementing usage`);
-    return;
+    if (fetchError) {
+      throw new Error(`Failed to fetch coupon: ${fetchError.message}`);
+    }
+    if (!coupon) {
+      throw new Error("Invalid coupon code");
+    }
+    if (!coupon.active) {
+      throw new Error("Coupon is no longer active");
+    }
+    if (coupon.expiry_date && new Date(coupon.expiry_date) < new Date()) {
+      throw new Error("Coupon has expired");
+    }
+
+    const currentCount = typeof coupon.used_count === "number" ? coupon.used_count : 0;
+    const maxUses = typeof coupon.max_uses === "number" ? coupon.max_uses : null;
+
+    if (maxUses !== null && currentCount >= maxUses) {
+      await supabase
+        .from("coupons")
+        .update({ active: false, updated_at: new Date().toISOString() })
+        .eq("coupon_id", coupon.coupon_id)
+        .eq("active", true);
+      throw new Error("Coupon usage limit reached");
+    }
+
+    const newUsedCount = currentCount + 1;
+    const shouldDeactivate = maxUses !== null && newUsedCount >= maxUses;
+
+    // Atomic compare-and-swap update so concurrent redemptions cannot exceed max_uses
+    let updateQuery = supabase
+      .from("coupons")
+      .update({
+        used_count: newUsedCount,
+        active: shouldDeactivate ? false : true,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("coupon_id", coupon.coupon_id)
+      .eq("active", true);
+
+    if (typeof coupon.used_count === "number") {
+      updateQuery = updateQuery.eq("used_count", coupon.used_count);
+    } else {
+      updateQuery = updateQuery.is("used_count", null);
+    }
+
+    const { data: updated, error: updateError } = await updateQuery
+      .select("coupon_id, coupon_code, used_count, max_uses, active")
+      .maybeSingle();
+
+    if (updateError) {
+      throw new Error(`Failed to update coupon usage: ${updateError.message}`);
+    }
+
+    if (updated) {
+      return updated;
+    }
   }
 
-  const currentCount = typeof coupon.used_count === "number" ? coupon.used_count : 0;
-  const newUsedCount = currentCount + 1;
-  const shouldDeactivate =
-    typeof coupon.max_uses === "number" && newUsedCount >= coupon.max_uses;
+  throw new Error("Coupon usage limit reached. Please try another coupon.");
+};
 
-  // Update used_count and active status if needed
-  const { error: updateError } = await supabase
-    .from("coupons")
-    .update({
-      used_count: newUsedCount,
-      active: shouldDeactivate ? false : coupon.active,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("coupon_id", coupon.coupon_id);
-
-  if (updateError) {
-    console.error(`Failed to update coupon usage for ${couponCode}:`, updateError.message);
-    throw new Error(`Failed to update coupon usage: ${updateError.message}`);
+export const incrementCouponUsage = async (couponCode: string) => {
+  if (!couponCode || !couponCode.trim()) return;
+  try {
+    await claimCouponUsage(couponCode);
+  } catch (err: any) {
+    console.warn(`Coupon ${couponCode} usage increment skipped:`, err?.message || err);
+    throw err;
   }
 };

@@ -4,7 +4,7 @@ import crypto from "crypto";
 import { supabase } from "../supabase";
 import { pgCreateOrder, pgFetchOrder } from "./cashfree-pg.service";
 import { getFrontendBaseUrl } from "./cashfree-config";
-import { incrementCouponUsage } from "../controllers/coupon.controller";
+import { claimCouponUsage } from "../controllers/coupon.controller";
 import { syncOnboardedUserToMailchimp } from "./mailchimpAudience.service";
 export type PublicPlan = {
   code: string;
@@ -140,6 +140,14 @@ export const createOrderForPlanService = async (params: {
 
   // Handle free tier or zero-amount subscription
   if (params.is_free || params.discount_amount === 0) {
+    if (normalizedCouponCode) {
+      try {
+        await claimCouponUsage(normalizedCouponCode);
+      } catch (e: any) {
+        throw new AccessError(e?.message || "Coupon usage limit reached", 400);
+      }
+    }
+
     const startDate = new Date();
     const startDateStr = startDate.toISOString().split("T")[0];
     let endDateStr: string | null = null;
@@ -218,16 +226,6 @@ export const createOrderForPlanService = async (params: {
 
         // if (freeInsertErr && !freeInsertErr.message?.toLowerCase().includes("column")) throw freeInsertErr;
       });
-    }
-
-    // Increment coupon usage if coupon was used
-    if (normalizedCouponCode) {
-      try {
-        await incrementCouponUsage(normalizedCouponCode);
-      } catch (e: any) {
-        console.error("Failed to increment coupon usage:", e);
-        // Do not fail the request if coupon increment fails
-      }
     }
 
     return {

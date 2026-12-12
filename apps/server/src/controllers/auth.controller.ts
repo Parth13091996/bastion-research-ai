@@ -13,7 +13,7 @@ import {
   sendWelcomeEmailForUser,
 } from "../services/emailNotification.service";
 import { validateEmailOtp } from "./otp.controller";
-import { incrementCouponUsage } from "./coupon.controller";
+import { claimCouponUsage } from "./coupon.controller";
 import {
   armOnboardingDropOffForUser,
   clearOnboardingDropOffForUser,
@@ -904,6 +904,18 @@ export const zeroAmountAccountCreation = async (
       }
     }
 
+    // Atomically claim coupon usage BEFORE activating user or recording payment
+    if (coupon && coupon_code && typeof coupon_code === "string" && coupon_code.trim()) {
+      try {
+        await claimCouponUsage(coupon_code.trim());
+      } catch (e: any) {
+        return res.status(400).json({
+          error: e?.message || "Coupon usage limit reached",
+          message: e?.message || "Coupon usage limit reached",
+        });
+      }
+    }
+
     // Record a zero-amount payment in history so subscription tables stay consistent
     const startDate = new Date();
 
@@ -1048,15 +1060,6 @@ export const zeroAmountAccountCreation = async (
       }
 
       clearOnboardingDropOffForUser(user_id);
-
-      // Increment coupon usage after successful application
-      if (coupon_code && typeof coupon_code === "string" && coupon_code.trim()) {
-        try {
-          await incrementCouponUsage(coupon_code.trim());
-        } catch (e: any) {
-          console.error("Failed to increment coupon usage:", e);
-        }
-      }
 
       void sendWelcomeEmailForUser(user_id);
       void syncOnboardedUserToMailchimp({
