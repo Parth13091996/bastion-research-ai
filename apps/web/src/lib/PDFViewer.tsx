@@ -16,9 +16,13 @@ const PDFViewer: React.FC<PDFViewerProps> = ({ pdfUrl }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const renderIdRef = useRef(0);
-  const [zoomLevel, setZoomLevel] = useState(1);
+  const getClampedDpr = () =>
+    typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+
+  const [zoomLevel, setZoomLevel] = useState(getClampedDpr);
   const pdfDocRef = useRef<any>(null);
   const documentUrlRef = useRef<string>();
+  const observerRef = useRef<IntersectionObserver | null>(null);
 
   const handleGoBack = () => {
     if (window.history.length > 1) {
@@ -28,26 +32,22 @@ const PDFViewer: React.FC<PDFViewerProps> = ({ pdfUrl }) => {
     }
   };
 
-  // Detect zoom changes
+  // Detect actual DPR changes (ignore iOS address-bar resize events)
   useEffect(() => {
     let resizeTimer: NodeJS.Timeout;
 
     const handleZoomChange = () => {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
-        const newZoom = window.devicePixelRatio;
-        setZoomLevel(newZoom);
-      }, 150); // Debounce to avoid excessive re-renders
+        const newZoom = getClampedDpr();
+        setZoomLevel((prev) => (prev === newZoom ? prev : newZoom));
+      }, 200);
     };
 
-    // Listen for resize events (which fire on zoom)
-    window.addEventListener('resize', handleZoomChange);
-
-    // Initial zoom level
-    setZoomLevel(window.devicePixelRatio);
+    window.addEventListener("resize", handleZoomChange);
 
     return () => {
-      window.removeEventListener('resize', handleZoomChange);
+      window.removeEventListener("resize", handleZoomChange);
       clearTimeout(resizeTimer);
     };
   }, []);
@@ -95,113 +95,170 @@ const PDFViewer: React.FC<PDFViewerProps> = ({ pdfUrl }) => {
 
         const pdf = pdfDocRef.current;
         const isMobile = window.innerWidth < 768;
-        const baseScale = isMobile ? 1 : 1.5;
+        const baseScale = isMobile ? 1.25 : 1.5;
+        const desiredScale = Math.min(baseScale * zoomLevel, isMobile ? 2.2 : 3);
+        const maxCanvasPixels = isMobile ? 1_800_000 : 8_000_000;
 
-        // Multiply base scale by zoom level for crisp rendering
-        const scale = baseScale * zoomLevel * 2.5;
+        observerRef.current?.disconnect();
+        observerRef.current = null;
+
+        const renderPageIntoWrapper = async (
+          pageNumber: number,
+          wrapper: HTMLDivElement,
+          canvas: HTMLCanvasElement
+        ) => {
+          if (renderId !== renderIdRef.current) return;
+          if (wrapper.dataset.rendered === "true" || wrapper.dataset.rendering === "true") {
+            return;
+          }
+          wrapper.dataset.rendering = "true";
+
+          try {
+            const page = await pdf.getPage(pageNumber);
+            if (renderId !== renderIdRef.current) return;
+
+            const unscaledViewport = page.getViewport({ scale: 1 });
+            const maxScaleForMemory = Math.sqrt(
+              maxCanvasPixels / Math.max(1, unscaledViewport.width * unscaledViewport.height)
+            );
+            const scale = Math.min(desiredScale, maxScaleForMemory);
+            const viewport = page.getViewport({ scale });
+
+            if (isMobile) {
+              // On iOS/mobile, render directly to a single memory-bounded canvas (no tempCanvas / getImageData)
+              const ctx = canvas.getContext("2d");
+              if (!ctx) throw new Error("Canvas 2D context unavailable");
+              canvas.width = Math.max(1, Math.floor(viewport.width));
+              canvas.height = Math.max(1, Math.floor(viewport.height));
+
+              await page.render({
+                canvasContext: ctx,
+                viewport,
+              }).promise;
+            } else {
+              const tempCanvas = document.createElement("canvas");
+              const tempContext = tempCanvas.getContext("2d");
+              if (!tempContext) throw new Error("Canvas 2D context unavailable");
+              tempCanvas.width = Math.max(1, Math.floor(viewport.width));
+              tempCanvas.height = Math.max(1, Math.floor(viewport.height));
+
+              await page.render({
+                canvasContext: tempContext,
+                viewport,
+              }).promise;
+
+              // Crop top and bottom margins on desktop
+              const imgData = tempContext.getImageData(
+                0,
+                0,
+                tempCanvas.width,
+                tempCanvas.height
+              );
+
+              let top = 0,
+                bottom = tempCanvas.height - 1,
+                foundTop = false;
+
+              for (let y = 0; y < tempCanvas.height; y++) {
+                for (let x = 0; x < tempCanvas.width; x++) {
+                  const i = (y * tempCanvas.width + x) * 4;
+                  const [r, g, b, a] = [
+                    imgData.data[i],
+                    imgData.data[i + 1],
+                    imgData.data[i + 2],
+                    imgData.data[i + 3],
+                  ];
+                  if (!(r > 240 && g > 240 && b > 240) && a > 0) {
+                    top = y;
+                    foundTop = true;
+                    break;
+                  }
+                }
+                if (foundTop) break;
+              }
+
+              for (let y = tempCanvas.height - 1; y >= 0; y--) {
+                for (let x = 0; x < tempCanvas.width; x++) {
+                  const i = (y * tempCanvas.width + x) * 4;
+                  const [r, g, b, a] = [
+                    imgData.data[i],
+                    imgData.data[i + 1],
+                    imgData.data[i + 2],
+                    imgData.data[i + 3],
+                  ];
+                  if (!(r > 240 && g > 240 && b > 240) && a > 0) {
+                    bottom = y;
+                    break;
+                  }
+                }
+                if (bottom < tempCanvas.height - 1) break;
+              }
+
+              const croppedHeight = Math.max(1, bottom - top + 1);
+              const context = canvas.getContext("2d");
+              if (!context) throw new Error("Canvas 2D context unavailable");
+              canvas.width = tempCanvas.width;
+              canvas.height = croppedHeight;
+
+              context.drawImage(
+                tempCanvas,
+                0,
+                top,
+                tempCanvas.width,
+                croppedHeight,
+                0,
+                0,
+                tempCanvas.width,
+                croppedHeight
+              );
+
+              tempCanvas.width = 0;
+              tempCanvas.height = 0;
+            }
+
+            wrapper.dataset.rendered = "true";
+          } finally {
+            delete wrapper.dataset.rendering;
+          }
+        };
+
+        // Keep at most 6 rendered canvases in memory on mobile to avoid iOS WebKit JetSam OOM crashes
+        const activeMobilePages: Array<{
+          wrapper: HTMLDivElement;
+          canvas: HTMLCanvasElement;
+        }> = [];
+
+        const firstPage = await pdf.getPage(1);
+        const firstViewport = firstPage.getViewport({ scale: 1 });
+        const defaultAspectRatio = `${firstViewport.width} / ${firstViewport.height}`;
+
+        const pageEntries: Array<{
+          pageNumber: number;
+          wrapper: HTMLDivElement;
+          canvas: HTMLCanvasElement;
+        }> = [];
 
         for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
           if (renderId !== renderIdRef.current) return;
 
-          const page = await pdf.getPage(pageNumber);
-          const viewport = page.getViewport({ scale });
-
-          const tempCanvas = document.createElement("canvas");
-          const tempContext = tempCanvas.getContext("2d")!;
-          tempCanvas.width = viewport.width;
-          tempCanvas.height = viewport.height;
-
-          await page.render({
-            canvasContext: tempContext,
-            viewport,
-          }).promise;
-
-          // Crop top and bottom margins
-          const imgData = tempContext.getImageData(
-            0,
-            0,
-            tempCanvas.width,
-            tempCanvas.height
-          );
-
-          let top = 0,
-            bottom = tempCanvas.height - 1,
-            foundTop = false;
-
-          for (let y = 0; y < tempCanvas.height; y++) {
-            for (let x = 0; x < tempCanvas.width; x++) {
-              const i = (y * tempCanvas.width + x) * 4;
-              const [r, g, b, a] = [
-                imgData.data[i],
-                imgData.data[i + 1],
-                imgData.data[i + 2],
-                imgData.data[i + 3],
-              ];
-              if (!(r > 240 && g > 240 && b > 240) && a > 0) {
-                top = y;
-                foundTop = true;
-                break;
-              }
-            }
-            if (foundTop) break;
-          }
-
-          for (let y = tempCanvas.height - 1; y >= 0; y--) {
-            for (let x = 0; x < tempCanvas.width; x++) {
-              const i = (y * tempCanvas.width + x) * 4;
-              const [r, g, b, a] = [
-                imgData.data[i],
-                imgData.data[i + 1],
-                imgData.data[i + 2],
-                imgData.data[i + 3],
-              ];
-              if (!(r > 240 && g > 240 && b > 240) && a > 0) {
-                bottom = y;
-                break;
-              }
-            }
-            if (bottom < tempCanvas.height - 1) break;
-          }
-
-          const croppedHeight = bottom - top + 1;
           const canvas = document.createElement("canvas");
-          const context = canvas.getContext("2d")!;
-          canvas.width = tempCanvas.width;
-          canvas.height = croppedHeight;
-
-          context.drawImage(
-            tempCanvas,
-            0,
-            top,
-            tempCanvas.width,
-            croppedHeight,
-            0,
-            0,
-            tempCanvas.width,
-            croppedHeight
-          );
-
-          // Wrapper for responsiveness
-          const wrapper = document.createElement("div");
-          wrapper.className = "pdf-page";
-          wrapper.style.position = "relative";
-          wrapper.style.width = "100%";
-          wrapper.style.display = "flex";
-          wrapper.style.justifyContent = "center";
-          wrapper.style.scrollSnapAlign = "start";
-          wrapper.style.overflow = "hidden";
-          wrapper.style.marginBottom = "20px";
-
-          // Canvas styling - scale down to original size for display
           canvas.style.width = "100%";
           canvas.style.height = "auto";
           canvas.style.maxWidth = "920px";
           canvas.style.borderRadius = "6px";
           canvas.style.boxShadow = "0 1px 4px rgba(0,0,0,0.15)";
           canvas.style.backgroundColor = "#fff";
-
-          // Scale canvas display size back down while keeping high-res rendering
           canvas.style.imageRendering = "high-quality";
+          canvas.style.aspectRatio = defaultAspectRatio;
+
+          const wrapper = document.createElement("div");
+          wrapper.className = "pdf-page";
+          wrapper.style.position = "relative";
+          wrapper.style.width = "100%";
+          wrapper.style.display = "flex";
+          wrapper.style.justifyContent = "center";
+          wrapper.style.overflow = "hidden";
+          wrapper.style.marginBottom = "20px";
 
           // 🔒 Transparent overlay to block right-click/save
           const overlay = document.createElement("div");
@@ -217,6 +274,53 @@ const PDFViewer: React.FC<PDFViewerProps> = ({ pdfUrl }) => {
           wrapper.appendChild(canvas);
           wrapper.appendChild(overlay);
           containerRef.current.appendChild(wrapper);
+          pageEntries.push({ pageNumber, wrapper, canvas });
+        }
+
+        if (isMobile && typeof IntersectionObserver !== "undefined") {
+          const observer = new IntersectionObserver(
+            (entries) => {
+              for (const entry of entries) {
+                if (!entry.isIntersecting) continue;
+                const idx = Number((entry.target as HTMLElement).dataset.pageIndex);
+                const item = pageEntries[idx];
+                if (!item) continue;
+
+                void renderPageIntoWrapper(item.pageNumber, item.wrapper, item.canvas).then(() => {
+                  if (!activeMobilePages.some((p) => p.wrapper === item.wrapper)) {
+                    activeMobilePages.push({ wrapper: item.wrapper, canvas: item.canvas });
+                  }
+                  while (activeMobilePages.length > 6) {
+                    const oldest = activeMobilePages.shift();
+                    if (oldest && oldest.wrapper !== item.wrapper) {
+                      oldest.canvas.width = 0;
+                      oldest.canvas.height = 0;
+                      delete oldest.wrapper.dataset.rendered;
+                    }
+                  }
+                });
+              }
+            },
+            { rootMargin: "600px 0px" }
+          );
+          observerRef.current = observer;
+
+          pageEntries.forEach((item, idx) => {
+            item.wrapper.dataset.pageIndex = String(idx);
+            observer.observe(item.wrapper);
+          });
+
+          // Render first 2 pages immediately so initial view is ready
+          for (let i = 0; i < Math.min(2, pageEntries.length); i++) {
+            const item = pageEntries[i];
+            await renderPageIntoWrapper(item.pageNumber, item.wrapper, item.canvas);
+            activeMobilePages.push({ wrapper: item.wrapper, canvas: item.canvas });
+          }
+        } else {
+          for (const item of pageEntries) {
+            if (renderId !== renderIdRef.current) return;
+            await renderPageIntoWrapper(item.pageNumber, item.wrapper, item.canvas);
+          }
         }
 
         setLoading(false);
@@ -228,6 +332,11 @@ const PDFViewer: React.FC<PDFViewerProps> = ({ pdfUrl }) => {
     };
 
     loadPDFJS();
+
+    return () => {
+      observerRef.current?.disconnect();
+      observerRef.current = null;
+    };
   }, [pdfUrl, zoomLevel]); // Re-render when zoom changes
 
   return (
@@ -280,9 +389,6 @@ const PDFViewer: React.FC<PDFViewerProps> = ({ pdfUrl }) => {
           gap: "20px",
           maxWidth: "920px",
           width: "100%",
-          overflowY: "auto",
-          scrollSnapType: "y mandatory",
-          WebkitOverflowScrolling: "touch",
         }}
       />
     </div>
