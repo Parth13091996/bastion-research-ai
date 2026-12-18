@@ -12,7 +12,7 @@ const TacticalStockCard = ({ stock }: { stock: StockData }) => {
 
   return (
     <div
-      className="bg-white rounded-[20px] shadow-md border overflow-hidden transform transition-shadow hover:shadow-lg"
+      className="bg-white rounded-[20px] shadow-md border overflow-hidden transform transition-shadow hover:shadow-lg h-full flex flex-col"
       style={{ borderColor: COLORS.lightGray, minHeight: 260 }}
     >
       <StockCardHeader stock={stock} blurStyle={blurStyle} />

@@ -113,6 +113,7 @@ const DesktopNav = ({ setOpenSubmenu }) => {
       ) : (
         <Link
           to={AppRoutes.login}
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
           className="text-gray-700 hover:text-red-600 flex items-center transition-colors"
         >
           <svg

@@ -1,7 +1,11 @@
+import { useAuth } from "@/contexts/AuthContext";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
+// import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import BackgroundShapes from "../../components/generic/framer-motion.tsx";
 import SignUpForm from "../Register/SignupForm.tsx";
+
+// const SignUpForm = lazy(() => import("../Register/SignupForm.tsx"));
 
 const NAVY = "#1C2852";
 const MAROON = "#C00000";
@@ -18,7 +22,14 @@ export default function LandingPage() {
   const [active, setActive] = useState<TabKey>("qualified");
   const [progress, setProgress] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [isSignUpOpen, setIsSignUpOpen] = useState(false);
+  const { user } = useAuth();
+  const [isSignUpOpen, setIsSignUpOpen] = useState(() => (typeof window !== "undefined" ? sessionStorage.getItem("onboarding_open") === "true" : false));
+
+  useEffect(() => {
+    if (user && (user.status === "pending" || user.status === "onboarded")) {
+      setIsSignUpOpen(true);
+    }
+  }, [user]);
 
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const activeIndex = tabs.findIndex((t) => t.key === active);

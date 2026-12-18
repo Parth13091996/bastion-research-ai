@@ -2,6 +2,7 @@ import { Crown, Shield } from "lucide-react";
 import ChartDashboard from "./ChartDashboard";
 import LatestUpdates from "./LatestUpdates";
 import RecentRecommendations from "./RecentRecommendations";
+import RecentTacticalIdeas from "./RecentTacticalIdeas";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSubscription } from "@/hooks/use-subscription";
 import { useNavigate } from "react-router-dom";
@@ -16,13 +17,13 @@ const UserDashboard = () => {
   const profile = {
     name: user
       ? `${user.first_name || ""} ${user.last_name || ""}`.trim() ||
-        user.username ||
-        "User"
+      user.username ||
+      "User"
       : "Guest",
     role: user?.role || "User",
     avatarUrl: null,
-    is_premium: subscription?.is_premium || false,
-    currentPlan: subscription?.currentPlan || null,
+    is_premium: Boolean(subscription?.is_premium),
+    currentPlan: subscription?.is_premium ? (subscription?.currentPlan || "core") : "freemium",
   };
 
   // 🌅 Greeting
@@ -109,7 +110,9 @@ const UserDashboard = () => {
               ) : (
                 <>
                   <Shield className="h-6 w-6 text-gray-400" />
-                  <span className="text-s text-gray-400">No Active Plan</span>
+                  <span className="text-s text-gray-400 font-medium">
+                    {user?.role === "free_subscriber" ? "Free Subscriber" : "No Active Plan"}
+                  </span>
                 </>
               )}
             </div>
@@ -166,11 +169,12 @@ const UserDashboard = () => {
         <div className="grid grid-cols-1 xl:grid-cols-5 gap-4 sm:gap-6">
           <div className="xl:col-span-3 space-y-4">
             <RecentRecommendations />
-          </div>
+            {/* <RecentTacticalIdeas /> */}
+          </div >
           <LatestUpdates />
-        </div>
-      </div>
-    </div>
+        </div >
+      </div >
+    </div >
   );
 };
 

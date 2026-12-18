@@ -1,9 +1,9 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { videoUrlWithEmbed } from "@/utils";
+import { parseVideoInfo, videoUrlWithEmbed } from "@/utils";
 import { format } from "date-fns";
-import { ArrowLeft, Calendar, Share2 } from "lucide-react";
+import { ArrowLeft, Calendar, Check, Copy, Lock } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -22,6 +22,7 @@ const ContentViewer: React.FC<ContentViewerProps> = ({ type, api, onBack }) => {
   const { id } = useParams();
   const [content, setContent] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [copiedPassword, setCopiedPassword] = useState(false);
 
   const loadContent = async () => {
     try {
@@ -41,12 +42,6 @@ const ContentViewer: React.FC<ContentViewerProps> = ({ type, api, onBack }) => {
       loadContent();
     }
   }, [id]);
-
-  const handleShare = () => {
-    const url = window.location.href;
-    navigator.clipboard.writeText(url);
-    toast.success("Link copied to clipboard!");
-  };
 
   const getTypeIcon = () => {
     switch (type) {
@@ -118,10 +113,6 @@ const ContentViewer: React.FC<ContentViewerProps> = ({ type, api, onBack }) => {
             </Badge>
           </div>
         </div>
-        <Button variant="outline" onClick={handleShare}>
-          <Share2 className="h-4 w-4 mr-2" />
-          Share
-        </Button>
       </div>
 
       {/* Content */}
@@ -135,9 +126,9 @@ const ContentViewer: React.FC<ContentViewerProps> = ({ type, api, onBack }) => {
               className={
                 " " +
                 (content.headline_image_url ||
-                content.contents ||
-                content.video_url ||
-                content.footer_content
+                  content.contents ||
+                  content.video_url ||
+                  content.footer_content
                   ? "mb-6"
                   : "")
               }
@@ -160,8 +151,8 @@ const ContentViewer: React.FC<ContentViewerProps> = ({ type, api, onBack }) => {
                 className={
                   " " +
                   (content.contents ||
-                  content.video_url ||
-                  content.footer_content
+                    content.video_url ||
+                    content.footer_content
                     ? "mb-6"
                     : "")
                 }
@@ -202,22 +193,75 @@ const ContentViewer: React.FC<ContentViewerProps> = ({ type, api, onBack }) => {
 
             {/* Video (for webinars and podcasts) */}
             {content.video_url &&
-              (type === "webinar" || type === "podcast") && (
-                <div className={" " + (content.footer_content ? "mb-6" : "")}>
-                  <h2 className="text-2xl font-semibold mb-4">Video</h2>
-                  <div
-                    className="aspect-video rounded-lg overflow-hidden"
-                    style={{ background: videoUrlWithEmbed(content.video_url) }}
-                  >
-                    <iframe
-                      src={videoUrlWithEmbed(content.video_url)}
-                      className="w-full h-full"
-                      allowFullScreen
-                      title={content.title}
-                    />
+              (type === "webinar" || type === "podcast") && (() => {
+                const isVimeoVideo =
+                  parseVideoInfo(content.video_url).provider === "vimeo";
+                const videoPassword =
+                  type === "webinar" &&
+                    isVimeoVideo &&
+                    content.is_premium !== false &&
+                    typeof content.video_password === "string"
+                    ? content.video_password.trim()
+                    : "";
+
+                const handleCopyPassword = async () => {
+                  try {
+                    await navigator.clipboard.writeText(videoPassword);
+                    setCopiedPassword(true);
+                    toast.success("Webinar password copied to clipboard");
+                    setTimeout(() => setCopiedPassword(false), 2000);
+                  } catch {
+                    toast.error("Failed to copy password");
+                  }
+                };
+
+                return (
+                  <div className={" " + (content.footer_content ? "mb-6" : "")}>
+                    <h2 className="text-2xl font-semibold mb-4">Video</h2>
+                    {videoPassword && (
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+                        <div className="flex items-center gap-2">
+                          <Lock className="h-4 w-4 text-amber-700 shrink-0" />
+                          <span>
+                            Webinar Password:{" "}
+                            <code className="rounded bg-amber-100 px-2 py-0.5 font-mono font-semibold text-amber-950">
+                              {videoPassword}
+                            </code>
+                          </span>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={handleCopyPassword}
+                          className="h-7 border-amber-300 bg-white text-amber-900 hover:bg-amber-100"
+                        >
+                          {copiedPassword ? (
+                            <>
+                              <Check className="mr-1.5 h-3.5 w-3.5 text-green-600" />
+                              Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="mr-1.5 h-3.5 w-3.5" />
+                              Copy Password
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    )}
+                    <div className="aspect-video rounded-lg overflow-hidden bg-black">
+                      <iframe
+                        src={videoUrlWithEmbed(content.video_url)}
+                        className="w-full h-full"
+                        allow="autoplay; fullscreen; picture-in-picture"
+                        allowFullScreen
+                        title={content.title}
+                      />
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
             {/* Footer Content (for newsletters) */}
             {content.footer_content && type === "newsletter" && (
@@ -246,23 +290,6 @@ const ContentViewer: React.FC<ContentViewerProps> = ({ type, api, onBack }) => {
 
         {/* Sidebar */}
         <div className="space-y-6">
-          {/* Share Card */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Share this {type}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <Button
-                variant="outline"
-                className="w-full justify-start"
-                onClick={handleShare}
-              >
-                <Share2 className="h-4 w-4 mr-2" />
-                Copy Link
-              </Button>
-            </CardContent>
-          </Card>
-
           {/* Info Card */}
           <Card>
             <CardHeader>

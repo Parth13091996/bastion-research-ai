@@ -3,6 +3,12 @@ import bcrypt from "bcryptjs";
 import sendEmail, { getResolvedSmtpFromAddress } from "../utils/email";
 import { supabase } from "../supabase";
 import { config } from "../utils/config";
+import {
+  CORE_ANNUAL_PLAN_ID,
+  CORE_INTRO_PLAN_ID,
+  addMonths,
+  indiaToday,
+} from "../services/premium-access.service";
 
 // Utility to safely normalize a date string (returns yyyy-mm-dd, or null)
 const normalizeDate = (value: any) => {
@@ -215,6 +221,40 @@ export const createUser = async (req: Request, res: Response) => {
       userPayload.subscription_end_date = normalizeDate(subscription_end_date);
     }
 
+    // Check if phone already registered
+    const cleanUserPhoneDigits = (phone || "").replace(/\D/g, "");
+    const userPhone10 = cleanUserPhoneDigits.slice(-10);
+    if (userPhone10.length >= 10) {
+      const { data: existingPhoneUser } = await supabase
+        .from("users")
+        .select("id")
+        .or(`phone.eq.${phone},phone.ilike.%${userPhone10},phone.eq.${userPhone10},phone.eq.+91${userPhone10}`)
+        .limit(1)
+        .maybeSingle();
+
+      if (existingPhoneUser) {
+        return res.status(400).json({
+          error: "An account with this mobile number already exists.",
+        });
+      }
+    }
+
+    if (pan_card_number && typeof pan_card_number === "string" && pan_card_number.trim()) {
+      const normalizedPan = pan_card_number.trim().toUpperCase();
+      const { data: existingPan } = await supabase
+        .from("users")
+        .select("id")
+        .eq("pan_card_number", normalizedPan)
+        .limit(1)
+        .maybeSingle();
+
+      if (existingPan) {
+        return res.status(400).json({
+          error: "This PAN is already registered with another account.",
+        });
+      }
+    }
+
     // Insert and retrieve inserted row(s) without password field, joined membership_plan
     const { data, error } = await supabase.from("users").insert([userPayload])
       .select(`
@@ -248,12 +288,26 @@ export const createUser = async (req: Request, res: Response) => {
     if (error) {
       if (
         (error as any)?.code === "23505" &&
-        typeof error.message === "string" &&
-        error.message.includes("users_pan_card_number_key")
+        typeof error.message === "string"
       ) {
-        return res.status(400).json({
-          error: "This PAN is already registered with another account.",
-        });
+        if (error.message.includes("users_pan_card_number_key")) {
+          return res.status(400).json({
+            error: "This PAN is already registered with another account.",
+          });
+        }
+        if (error.message.includes("users_email_key")) {
+          return res.status(400).json({
+            error: "An account with this email already exists.",
+          });
+        }
+        if (
+          error.message.includes("users_phone_key") ||
+          error.message.includes("phone")
+        ) {
+          return res.status(400).json({
+            error: "An account with this mobile number already exists.",
+          });
+        }
       }
       return res.status(500).json({ error: error.message });
     }
@@ -329,18 +383,21 @@ export const updateUser = async (req: Request, res: Response) => {
     return res.status(400).json({ error: "User id is required." });
   }
 
-  const actor=(req as any).user;
-  const isStaff=actor?.status==='active' && ['admin','employee'].includes(actor?.role);
-  if(!isStaff && actor?.id!==id)return res.status(403).json({error:'Not authorized for this account'});
-  const protectedFields=['role','plan_id','subscription_start_date','subscription_end_date'];
-  if(!isStaff && protectedFields.some(key=>Object.prototype.hasOwnProperty.call(req.body,key)))return res.status(403).json({error:'Only staff may change subscription fields.'});
-  if(!isStaff && 'status' in req.body && req.body.status!=='agreement_signed')return res.status(403).json({error:'Account status cannot be changed here.'});
-  if(!isStaff && req.body.status==='agreement_signed') {
-    const {data:documents,error}=await supabase.from('digio_documents').select('document_id').eq('user_id',id).limit(1);
-    if(error||!documents?.length)return res.status(403).json({error:'A signed agreement is required.'});
+  const actor = (req as any).user;
+  const isBlocked = ["inactive", "suspended", "blocked", "disabled"].includes(actor?.status);
+  const isStaff =
+    !isBlocked &&
+    (actor?.role === 'admin' || (actor?.role === 'employee' && actor?.status === 'active'));
+  if (!isStaff && actor?.id !== id) return res.status(403).json({ error: 'Not authorized for this account' });
+  const protectedFields = ['role', 'plan_id', 'subscription_start_date', 'subscription_end_date'];
+  if (!isStaff && protectedFields.some(key => Object.prototype.hasOwnProperty.call(req.body, key))) return res.status(403).json({ error: 'Only staff may change subscription fields.' });
+  if (!isStaff && 'status' in req.body && req.body.status !== 'agreement_signed' && req.body.status !== 'onboarded') return res.status(403).json({ error: 'Account status cannot be changed here.' });
+  if (!isStaff && req.body.status === 'agreement_signed') {
+    const { data: documents, error } = await supabase.from('digio_documents').select('document_id').eq('user_id', id).limit(1);
+    if (error || !documents?.length) return res.status(403).json({ error: 'A signed agreement is required.' });
   }
   // The full update schema (all updatable fields as in EditMemberModal)
-  if(!isStaff && actor.status==='active' && req.body.status==='agreement_signed')delete req.body.status;
+  if (!isStaff && actor?.status === 'active' && req.body.status === 'agreement_signed') delete req.body.status;
   const updatableFields: (keyof typeof req.body)[] = [
     "username",
     "email",
@@ -348,6 +405,7 @@ export const updateUser = async (req: Request, res: Response) => {
     "last_name",
     "phone",
     "pan_card_number",
+    "pan_verification_metadata",
     "address_1",
     "address_2",
     "state",
@@ -378,13 +436,65 @@ export const updateUser = async (req: Request, res: Response) => {
   }
 
   // Null-safe and format validation/normalization
+  if (typeof updatePayload.first_name === "string" && updatePayload.first_name.trim()) {
+    const cleanFirstName = updatePayload.first_name.trim();
+    if (cleanFirstName.length < 2 || cleanFirstName.length > 50 || !/^[a-zA-Z\s'-]+$/.test(cleanFirstName)) {
+      return res.status(400).json({ error: "First name must be 2-50 characters and contain only letters." });
+    }
+  }
+
+  if (typeof updatePayload.last_name === "string" && updatePayload.last_name.trim()) {
+    const cleanLastName = updatePayload.last_name.trim();
+    if (cleanLastName.length < 2 || cleanLastName.length > 50 || !/^[a-zA-Z\s'-]+$/.test(cleanLastName)) {
+      return res.status(400).json({ error: "Last name must be 2-50 characters and contain only letters." });
+    }
+  }
+
+  if (typeof updatePayload.pin_code === "string" && updatePayload.pin_code.trim()) {
+    const cleanPin = updatePayload.pin_code.trim().replace(/\D/g, "");
+    if (cleanPin.length !== 6 || !/^[1-9][0-9]{5}$/.test(cleanPin) || /^(\d)\1{5}$/.test(cleanPin)) {
+      return res.status(400).json({ error: "Invalid PIN code. It must be a valid 6-digit postal code." });
+    }
+    updatePayload.pin_code = cleanPin;
+  }
+
+  if (typeof updatePayload.city === "string" && updatePayload.city.trim()) {
+    const cleanCity = updatePayload.city.trim();
+    if (cleanCity.length < 2 || cleanCity.length > 50 || !/^[a-zA-Z\s-]+$/.test(cleanCity)) {
+      return res.status(400).json({ error: "City name must be 2-50 characters and contain only letters." });
+    }
+  }
+
+  if (typeof updatePayload.company === "string" && updatePayload.company.trim()) {
+    const cleanCompany = updatePayload.company.trim();
+    if (/<[^>]*>/i.test(cleanCompany) || /script/i.test(cleanCompany)) {
+      return res.status(400).json({ error: "Invalid company name. HTML or script tags are not allowed." });
+    }
+    if (cleanCompany.length < 2 || cleanCompany.length > 100 || !/^[a-zA-Z0-9\s.,&'-]+$/.test(cleanCompany)) {
+      return res.status(400).json({ error: "Company name must be 2-100 characters and contain valid characters." });
+    }
+  }
+
   if (
     typeof updatePayload.date_of_birth === "string" &&
     updatePayload.date_of_birth.trim()
   ) {
     updatePayload.date_of_birth = normalizeDate(updatePayload.date_of_birth);
-    if (isNaN(Date.parse(updatePayload.date_of_birth))) {
+    const parsedDob = new Date(updatePayload.date_of_birth);
+    const now = new Date();
+    const minAgeDate = new Date(now.getFullYear() - 18, now.getMonth(), now.getDate());
+    const maxAgeDate = new Date(now.getFullYear() - 100, now.getMonth(), now.getDate());
+    if (isNaN(parsedDob.getTime())) {
       return res.status(400).json({ error: "Invalid date_of_birth format." });
+    }
+    if (parsedDob > now) {
+      return res.status(400).json({ error: "Date of birth cannot be in the future." });
+    }
+    if (parsedDob > minAgeDate) {
+      return res.status(400).json({ error: "You must be at least 18 years old to register." });
+    }
+    if (parsedDob < maxAgeDate) {
+      return res.status(400).json({ error: "Please enter a valid date of birth (after 1920)." });
     }
   }
 
@@ -416,6 +526,47 @@ export const updateUser = async (req: Request, res: Response) => {
   }
 
   try {
+    // When staff assigns core_subscriber without explicit plan_id/dates, ensure valid CORE defaults
+    if (isStaff && updatePayload.role === "core_subscriber") {
+      const { data: existingUser } = await supabase
+        .from("users")
+        .select("plan_id, subscription_start_date, subscription_end_date, status")
+        .eq("id", id)
+        .maybeSingle();
+
+      const approvedIds = new Set([CORE_INTRO_PLAN_ID, CORE_ANNUAL_PLAN_ID]);
+      const requestedPlanId = Number(updatePayload.plan_id);
+      const existingPlanId = Number(existingUser?.plan_id);
+
+      if (!approvedIds.has(requestedPlanId)) {
+        updatePayload.plan_id = approvedIds.has(existingPlanId)
+          ? existingPlanId
+          : CORE_ANNUAL_PLAN_ID;
+      }
+
+      const effectivePlanId = Number(updatePayload.plan_id);
+      const durationMonths = effectivePlanId === CORE_INTRO_PLAN_ID ? 3 : 12;
+
+      const startDate =
+        updatePayload.subscription_start_date ||
+        (existingUser?.subscription_start_date
+          ? String(existingUser.subscription_start_date).slice(0, 10)
+          : null) ||
+        indiaToday();
+
+      if (!updatePayload.subscription_start_date && !existingUser?.subscription_start_date) {
+        updatePayload.subscription_start_date = startDate;
+      }
+
+      if (!updatePayload.subscription_end_date && !existingUser?.subscription_end_date) {
+        updatePayload.subscription_end_date = addMonths(String(startDate).slice(0, 10), durationMonths);
+      }
+
+      if (!("status" in updatePayload) && existingUser?.status !== "active") {
+        updatePayload.status = "active";
+      }
+    }
+
     // Null normalization for optional fields
     if (
       "address_2" in updatePayload &&
@@ -425,6 +576,23 @@ export const updateUser = async (req: Request, res: Response) => {
     }
     if ("company" in updatePayload && isNullOrEmpty(updatePayload.company)) {
       updatePayload.company = null;
+    }
+
+    if (updatePayload.pan_card_number && typeof updatePayload.pan_card_number === "string" && updatePayload.pan_card_number.trim()) {
+      const normalizedPan = updatePayload.pan_card_number.trim().toUpperCase();
+      const { data: existingPan } = await supabase
+        .from("users")
+        .select("id")
+        .eq("pan_card_number", normalizedPan)
+        .neq("id", id)
+        .limit(1)
+        .maybeSingle();
+
+      if (existingPan) {
+        return res.status(400).json({
+          error: "This PAN is already registered with another account.",
+        });
+      }
     }
 
     // Update and select all fields except password, joined membership_plan

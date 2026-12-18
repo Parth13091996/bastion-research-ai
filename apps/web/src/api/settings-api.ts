@@ -24,6 +24,7 @@ export type Settings = {
   aisensy_campaign_name?: string;
   mailchimp_webinar_date?: string;
   mailchimp_webinar_time?: string;
+  webinar_password?: string;
 };
 
 export type PublicSettings = {
@@ -38,6 +39,7 @@ export type PublicSettings = {
   /** yyyy-MM-dd / HH:mm from Admin → Webinar — Mailchimp */
   mailchimp_webinar_date?: string;
   mailchimp_webinar_time?: string;
+  webinar_password?: string;
 };
 
 let publicSettingsCache: PublicSettings | null = null;
@@ -60,8 +62,12 @@ export async function getPublicSettings(
 // Get admin settings (cached, with force option)
 export async function getAdminSettings(force = false): Promise<Settings> {
   if (!force && adminSettingsCache) return adminSettingsCache;
-  const { data } = await axiosInstance.get(endpoints.settings.admin.get);
-  adminSettingsCache = data || {};
+  try {
+    const { data } = await axiosInstance.get(endpoints.settings.admin.get);
+    adminSettingsCache = data || {};
+  } catch {
+    adminSettingsCache = {};
+  }
   return adminSettingsCache!;
 }
 

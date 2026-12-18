@@ -11,8 +11,8 @@ type Settings = {
   allow_user_registrations?: boolean;
   recommendation_sheet_url?: string; // Admin recommendations list
   live_recommendation_sheet_url?: string; // Dashboard live recommendations
-   tactical_ideas_sheet_url?: string; // Admin Tactical Ideas list
-   live_tactical_ideas_sheet_url?: string; // Dashboard Tactical Ideas
+  tactical_ideas_sheet_url?: string; // Admin Tactical Ideas list
+  live_tactical_ideas_sheet_url?: string; // Dashboard Tactical Ideas
   agreement_file_url?: string;
   invoice_file_url?: string;
   /** Portfolio webinar — AiSensy (2nd template var; replaces registrant email in the message). */
@@ -25,6 +25,8 @@ type Settings = {
   /** Stored as yyyy-MM-dd / HH:mm; applied on subscribe when env merge tags are set. */
   mailchimp_webinar_date?: string;
   mailchimp_webinar_time?: string;
+  /** Optional shared password shown to authorized users above premium webinar videos. */
+  webinar_password?: string;
 };
 
 const TABLE = "settings";

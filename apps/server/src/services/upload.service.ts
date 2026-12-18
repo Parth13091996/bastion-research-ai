@@ -39,7 +39,7 @@ function inferCategory(mime?: string): UploadCategory {
   if (
     mime === "application/msword" ||
     mime ===
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
   )
     return "doc";
   return "file";
@@ -93,7 +93,7 @@ export async function uploadToSupabase({
     throw new Error("Unsupported file type for this category");
   }
 
-  const restricted=category==='pdf' && /^(recommendations|tactical|scratchpad)(?:\/|$)/.test(dir||'');
+  const restricted = category === 'pdf' && /^(recommendations|tactical|scratchpad)(?:\/|$)/.test(dir || '');
   const bucket = restricted ? 'premium-research' : pickBucket(category);
   const ext = getExtFromMimetype(
     file.mimetype,
@@ -103,12 +103,24 @@ export async function uploadToSupabase({
   const subdir = dir || category;
   const storagePath = `${subdir}/${filename}`;
 
-  const { error: uploadError } = await supabase.storage
+  let { error: uploadError } = await supabase.storage
     .from(bucket)
     .upload(storagePath, file.buffer, {
       contentType: file.mimetype,
       upsert: true,
     });
+
+  if (uploadError && /bucket not found/i.test(uploadError.message || "")) {
+    await supabase.storage.createBucket(bucket, { public: !restricted });
+    const retry = await supabase.storage
+      .from(bucket)
+      .upload(storagePath, file.buffer, {
+        contentType: file.mimetype,
+        upsert: true,
+      });
+    uploadError = retry.error;
+  }
+
   if (uploadError) throw new Error(uploadError.message || "Upload failed");
 
   const {

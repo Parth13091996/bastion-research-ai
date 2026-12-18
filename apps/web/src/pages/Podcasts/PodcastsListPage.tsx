@@ -8,6 +8,7 @@ import { Play, Share2, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AppRoutes } from "@/routes/app-routes";
+import { getVideoThumbnailUrl } from "@/utils";
 
 const COLORS = {
   red: "#C00000",
@@ -115,10 +116,8 @@ const PublicPodcastsPage = () => {
           {currentPodcasts.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
               {currentPodcasts.map((podcast) => {
-                const videoId = new URL(podcast.video_url).pathname
-                  .split("/")
-                  .at(-1);
                 const link = AppRoutes.podcastView.replace(":id", podcast.id);
+                const thumbnailSrc = getVideoThumbnailUrl(podcast.video_url);
 
                 return (
                   <Link
@@ -129,8 +128,11 @@ const PublicPodcastsPage = () => {
                     {/* Thumbnail */}
                     <div className="relative aspect-video overflow-hidden">
                       <img
-                        src={`https://img.youtube.com/vi/${videoId}/sddefault.jpg`}
+                        src={thumbnailSrc}
                         alt={podcast.title}
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).src = "/placeholder.svg";
+                        }}
                         className="w-full h-full object-cover transition-transform duration-300"
                       />
                     </div>
@@ -261,11 +263,10 @@ const PublicPodcastsPage = () => {
                     <button
                       key={page}
                       onClick={() => handlePageChange(page as number)}
-                      className={`px-4 py-2 rounded-lg font-medium transition-all ${
-                        isActive
-                          ? "text-white shadow-md"
-                          : "text-gray-700 hover:bg-gray-100 border border-gray-300"
-                      }`}
+                      className={`px-4 py-2 rounded-lg font-medium transition-all ${isActive
+                        ? "text-white shadow-md"
+                        : "text-gray-700 hover:bg-gray-100 border border-gray-300"
+                        }`}
                       style={{
                         backgroundColor: isActive ? COLORS.red : COLORS.white,
                       }}

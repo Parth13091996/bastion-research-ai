@@ -41,6 +41,7 @@ const ContentEditor: React.FC<ContentEditorProps> = ({
     contents: "",
     footer_content: "",
     video_url: "",
+    thumbnail_url: "",
     is_premium: false,
     category: "",
     // Scratch pad fields
@@ -59,6 +60,7 @@ const ContentEditor: React.FC<ContentEditorProps> = ({
   const [uploading, setUploading] = useState<Record<string, boolean>>({
     featured_image: false,
     headline_image: false,
+    thumbnail_url: false,
   });
 
   const handleFileUpload = async (
@@ -91,6 +93,7 @@ const ContentEditor: React.FC<ContentEditorProps> = ({
         contents: initialData.contents || "",
         footer_content: initialData.footer_content || "",
         video_url: initialData.video_url || "",
+        thumbnail_url: initialData.thumbnail_url || "",
         is_premium: initialData.is_premium || false,
         category: initialData.category || "",
         // Scratch pad fields
@@ -338,6 +341,65 @@ const ContentEditor: React.FC<ContentEditorProps> = ({
             onChange={(e) => handleInputChange("video_url", e.target.value)}
             placeholder="Enter video URL"
           />
+        </div>
+      );
+    }
+
+    if (type === "webinars") {
+      fields.push(
+        <div key="thumbnail_image_block" className="space-y-4">
+          <div className="space-y-2">
+            <Label>Thumbnail Image</Label>
+            <div className="flex gap-2 items-center">
+              <label className="cursor-pointer">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={uploading.thumbnail_url}
+                  asChild
+                >
+                  <span className="flex items-center">
+                    <Upload className="h-4 w-4 mr-1" />
+                    {uploading.thumbnail_url ? "Uploading..." : "Upload File"}
+                  </span>
+                </Button>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file)
+                      handleFileUpload("thumbnail_url", file, (url: string) => {
+                        handleInputChange("thumbnail_url", url);
+                      });
+                  }}
+                />
+              </label>
+              {formData.thumbnail_url && (
+                <span className="text-sm text-gray-500 max-w-xs truncate">
+                  {formData.thumbnail_url}
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="thumbnail_url">Thumbnail URL</Label>
+            <Input
+              id="thumbnail_url"
+              value={formData.thumbnail_url}
+              onChange={(e) => handleInputChange("thumbnail_url", e.target.value)}
+              placeholder="Enter thumbnail image URL (optional)"
+            />
+          </div>
+          {formData.thumbnail_url && (
+            <img
+              src={formData.thumbnail_url}
+              alt="Webinar thumbnail preview"
+              className="h-28 w-auto rounded-md border object-cover"
+            />
+          )}
         </div>
       );
     }

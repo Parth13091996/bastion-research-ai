@@ -1,0 +1,610 @@
+{
+  "info": {
+    "name": "Bastion Research Backend API",
+    "description": "Postman Collection v2.1 generated from bastion-research-ai/apps/server/src/routes",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3001", "type": "string" },
+    { "key": "accessToken", "value": "", "type": "string" },
+    { "key": "publicApiKey", "value": "", "type": "string" },
+    { "key": "companySymbol", "value": "BOM:503960", "type": "string" },
+    { "key": "userId", "value": "1", "type": "string" },
+    { "key": "id", "value": "1", "type": "string" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      { "key": "token", "value": "{{accessToken}}", "type": "string" }
+    ]
+  },
+  "item": [
+    {
+      "name": "Health & Root",
+      "item": [
+        {
+          "name": "Root Status",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/", "host": ["{{baseUrl}}"], "path": [""] }
+          }
+        },
+        {
+          "name": "Healthcheck",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/healthcheck", "host": ["{{baseUrl}}"], "path": ["healthcheck"] }
+          }
+        },
+        {
+          "name": "Healthcheck (HEAD)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "HEAD",
+            "url": { "raw": "{{baseUrl}}/healthcheck", "host": ["{{baseUrl}}"], "path": ["healthcheck"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth (/api/auth)",
+      "item": [
+        {
+          "name": "Sign In",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/auth/signin", "host": ["{{baseUrl}}"], "path": ["api", "auth", "signin"] }
+          }
+        },
+        {
+          "name": "Forgot Password",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"user@example.com\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/auth/forgot-password", "host": ["{{baseUrl}}"], "path": ["api", "auth", "forgot-password"] }
+          }
+        },
+        {
+          "name": "Reset Password",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"token\": \"reset-token\",\n  \"password\": \"NewPassword123!\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/auth/reset-password", "host": ["{{baseUrl}}"], "path": ["api", "auth", "reset-password"] }
+          }
+        },
+        {
+          "name": "Onboarding Dropoff Start",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"user@example.com\",\n  \"phone\": \"9999999999\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/auth/onboarding-dropoff/start", "host": ["{{baseUrl}}"], "path": ["api", "auth", "onboarding-dropoff", "start"] }
+          }
+        },
+        {
+          "name": "Onboard User",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"Password123!\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/auth/onboard", "host": ["{{baseUrl}}"], "path": ["api", "auth", "onboard"] }
+          }
+        },
+        {
+          "name": "Zero Amount Payment",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plan_id\": 2,\n  \"user_id\": \"{{userId}}\",\n  \"payer_email\": \"user@example.com\",\n  \"coupon_code\": \"\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/auth/zero-amount-payment", "host": ["{{baseUrl}}"], "path": ["api", "auth", "zero-amount-payment"] }
+          }
+        },
+        {
+          "name": "Refresh Token",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/auth/refresh", "host": ["{{baseUrl}}"], "path": ["api", "auth", "refresh"] }
+          }
+        },
+        {
+          "name": "Get User Session",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/auth/session", "host": ["{{baseUrl}}"], "path": ["api", "auth", "session"] }
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/api/auth/logout", "host": ["{{baseUrl}}"], "path": ["api", "auth", "logout"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "OTP (/api/otp)",
+      "item": [
+        {
+          "name": "Send OTP",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"phone\": \"9999999999\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/otp/send", "host": ["{{baseUrl}}"], "path": ["api", "otp", "send"] }
+          }
+        },
+        {
+          "name": "Verify OTP",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"phone\": \"9999999999\",\n  \"otp\": \"123456\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/otp/verify", "host": ["{{baseUrl}}"], "path": ["api", "otp", "verify"] }
+          }
+        },
+        {
+          "name": "Send Email OTP",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"user@example.com\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/otp/send-email", "host": ["{{baseUrl}}"], "path": ["api", "otp", "send-email"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users & Staff",
+      "item": [
+        {
+          "name": "List Users (Staff)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/users", "host": ["{{baseUrl}}"], "path": ["api", "users"] }
+          }
+        },
+        {
+          "name": "Get User By ID (Staff)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/users/{{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "users", "{{userId}}"] }
+          }
+        },
+        {
+          "name": "Create User (Staff)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"newuser@example.com\",\n  \"password\": \"Password123!\",\n  \"role\": \"user\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/users", "host": ["{{baseUrl}}"], "path": ["api", "users"] }
+          }
+        },
+        {
+          "name": "Update User",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"first_name\": \"John\",\n  \"last_name\": \"Doe\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/users/{{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "users", "{{userId}}"] }
+          }
+        },
+        {
+          "name": "Delete User (Staff)",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/api/users/{{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "users", "{{userId}}"] }
+          }
+        },
+        {
+          "name": "Get My Section Edit Access (Staff)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/staff/section-edit-access", "host": ["{{baseUrl}}"], "path": ["api", "staff", "section-edit-access"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recommendations & Research Assets",
+      "item": [
+        {
+          "name": "List Recommendations",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/recommendations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "recommendations"],
+              "query": [{ "key": "manage", "value": "true", "disabled": true }]
+            }
+          }
+        },
+        {
+          "name": "Get Recommendations From Sheet",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/recommendations/sheet", "host": ["{{baseUrl}}"], "path": ["api", "recommendations", "sheet"] }
+          }
+        },
+        {
+          "name": "Get Live Recommendations Dashboard",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/recommendations/live-dashboard", "host": ["{{baseUrl}}"], "path": ["api", "recommendations", "live-dashboard"] }
+          }
+        },
+        {
+          "name": "Get Portfolio Dashboard",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/recommendations/portfolio-dashboard", "host": ["{{baseUrl}}"], "path": ["api", "recommendations", "portfolio-dashboard"] }
+          }
+        },
+        {
+          "name": "Get XIRR Methodology",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/recommendations/xirr-methodology", "host": ["{{baseUrl}}"], "path": ["api", "recommendations", "xirr-methodology"] }
+          }
+        },
+        {
+          "name": "Track Recommendation Visit",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/recommendations/company/analytics/{{companySymbol}}", "host": ["{{baseUrl}}"], "path": ["api", "recommendations", "company", "analytics", "{{companySymbol}}"] }
+          }
+        },
+        {
+          "name": "Get Recommendation By Company Symbol",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/recommendations/company/{{companySymbol}}", "host": ["{{baseUrl}}"], "path": ["api", "recommendations", "company", "{{companySymbol}}"] }
+          }
+        },
+        {
+          "name": "Upsert Recommendation By Company Symbol (Staff)",
+          "request": {
+            "method": "PUT",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "tags", "value": "freemium", "type": "text" },
+                { "key": "stock_performance_url", "value": "[]", "type": "text" }
+              ]
+            },
+            "url": { "raw": "{{baseUrl}}/api/recommendations/company/{{companySymbol}}", "host": ["{{baseUrl}}"], "path": ["api", "recommendations", "company", "{{companySymbol}}"] }
+          }
+        },
+        {
+          "name": "Delete Recommendation (Staff)",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/api/recommendations/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "recommendations", "{{id}}"] }
+          }
+        },
+        {
+          "name": "Get Protected Research Asset",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/research-assets/recommendations/{{companySymbol}}?field=stock_performance_url.0.stock_recommendation_url",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "research-assets", "recommendations", "{{companySymbol}}"],
+              "query": [{ "key": "field", "value": "stock_performance_url.0.stock_recommendation_url" }]
+            }
+          }
+        },
+        {
+          "name": "Preview Research Asset (Staff)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/staff/research-preview?url=",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "staff", "research-preview"],
+              "query": [{ "key": "url", "value": "" }]
+            }
+          }
+        },
+        {
+          "name": "Get Premium Benefits",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/premium/benefits", "host": ["{{baseUrl}}"], "path": ["api", "premium", "benefits"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tactical Ideas",
+      "item": [
+        {
+          "name": "List Tactical Ideas",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/tactical-ideas", "host": ["{{baseUrl}}"], "path": ["api", "tactical-ideas"] }
+          }
+        },
+        {
+          "name": "Get Tactical Ideas From Sheet",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/tactical-ideas/sheet", "host": ["{{baseUrl}}"], "path": ["api", "tactical-ideas", "sheet"] }
+          }
+        },
+        {
+          "name": "Get Live Tactical Ideas Dashboard",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/tactical-ideas/live-dashboard", "host": ["{{baseUrl}}"], "path": ["api", "tactical-ideas", "live-dashboard"] }
+          }
+        },
+        {
+          "name": "Get Tactical Idea By Company Symbol",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/tactical-ideas/company/{{companySymbol}}", "host": ["{{baseUrl}}"], "path": ["api", "tactical-ideas", "company", "{{companySymbol}}"] }
+          }
+        },
+        {
+          "name": "Upsert Tactical Idea (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": { "raw": "{{baseUrl}}/api/tactical-ideas/company/{{companySymbol}}", "host": ["{{baseUrl}}"], "path": ["api", "tactical-ideas", "company", "{{companySymbol}}"] }
+          }
+        },
+        {
+          "name": "Delete Tactical Idea (Admin)",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/api/tactical-ideas/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "tactical-ideas", "{{id}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Scratch Pad",
+      "item": [
+        {
+          "name": "List Scratch Pad Newsletters (Premium)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/scratch-pad-newsletters", "host": ["{{baseUrl}}"], "path": ["api", "scratch-pad-newsletters"] }
+          }
+        },
+        {
+          "name": "Get Scratch Pad Newsletter By ID (Premium)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/scratch-pad-newsletters/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "scratch-pad-newsletters", "{{id}}"] }
+          }
+        },
+        {
+          "name": "Get Scratch Pad Newsletter By Slug (Premium)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/scratch-pad-newsletters/slug/my-slug", "host": ["{{baseUrl}}"], "path": ["api", "scratch-pad-newsletters", "slug", "my-slug"] }
+          }
+        },
+        {
+          "name": "Create Scratch Pad Newsletter (Staff)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": { "raw": "{{baseUrl}}/api/admin/scratch-pad-newsletters", "host": ["{{baseUrl}}"], "path": ["api", "admin", "scratch-pad-newsletters"] }
+          }
+        },
+        {
+          "name": "Update Scratch Pad Newsletter (Staff)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": { "raw": "{{baseUrl}}/api/admin/scratch-pad-newsletters/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "admin", "scratch-pad-newsletters", "{{id}}"] }
+          }
+        },
+        {
+          "name": "Delete Scratch Pad Newsletter (Staff)",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/api/admin/scratch-pad-newsletters/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "admin", "scratch-pad-newsletters", "{{id}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Content (/content)",
+      "item": [
+        { "name": "List Newsletters", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": { "raw": "{{baseUrl}}/content/newsletters", "host": ["{{baseUrl}}"], "path": ["content", "newsletters"] } } },
+        { "name": "Get Newsletter", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": { "raw": "{{baseUrl}}/content/newsletters/{{id}}", "host": ["{{baseUrl}}"], "path": ["content", "newsletters", "{{id}}"] } } },
+        { "name": "List Webinars", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/content/webinars", "host": ["{{baseUrl}}"], "path": ["content", "webinars"] } } },
+        { "name": "Get Webinar", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/content/webinars/{{id}}", "host": ["{{baseUrl}}"], "path": ["content", "webinars", "{{id}}"] } } },
+        { "name": "Create Webinar (Staff)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/content/webinars", "host": ["{{baseUrl}}"], "path": ["content", "webinars"] } } },
+        { "name": "Update Webinar (Staff)", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/content/webinars/{{id}}", "host": ["{{baseUrl}}"], "path": ["content", "webinars", "{{id}}"] } } },
+        { "name": "Delete Webinar (Staff)", "request": { "method": "DELETE", "url": { "raw": "{{baseUrl}}/content/webinars/{{id}}", "host": ["{{baseUrl}}"], "path": ["content", "webinars", "{{id}}"] } } },
+        { "name": "List Podcasts", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": { "raw": "{{baseUrl}}/content/podcasts", "host": ["{{baseUrl}}"], "path": ["content", "podcasts"] } } },
+        { "name": "Get Podcast", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": { "raw": "{{baseUrl}}/content/podcasts/{{id}}", "host": ["{{baseUrl}}"], "path": ["content", "podcasts", "{{id}}"] } } },
+        { "name": "Create Podcast (Staff)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/content/podcasts", "host": ["{{baseUrl}}"], "path": ["content", "podcasts"] } } },
+        { "name": "Update Podcast (Staff)", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/content/podcasts/{{id}}", "host": ["{{baseUrl}}"], "path": ["content", "podcasts", "{{id}}"] } } },
+        { "name": "Delete Podcast (Staff)", "request": { "method": "DELETE", "url": { "raw": "{{baseUrl}}/content/podcasts/{{id}}", "host": ["{{baseUrl}}"], "path": ["content", "podcasts", "{{id}}"] } } },
+        { "name": "List Testimonials", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": { "raw": "{{baseUrl}}/content/testimonials", "host": ["{{baseUrl}}"], "path": ["content", "testimonials"] } } },
+        { "name": "Get Testimonial", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": { "raw": "{{baseUrl}}/content/testimonials/{{id}}", "host": ["{{baseUrl}}"], "path": ["content", "testimonials", "{{id}}"] } } },
+        { "name": "Create Testimonial (Staff)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/content/testimonials", "host": ["{{baseUrl}}"], "path": ["content", "testimonials"] } } },
+        { "name": "Update Testimonial (Staff)", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/content/testimonials/{{id}}", "host": ["{{baseUrl}}"], "path": ["content", "testimonials", "{{id}}"] } } },
+        { "name": "Delete Testimonial (Staff)", "request": { "method": "DELETE", "url": { "raw": "{{baseUrl}}/content/testimonials/{{id}}", "host": ["{{baseUrl}}"], "path": ["content", "testimonials", "{{id}}"] } } }
+      ]
+    },
+    {
+      "name": "Admin (/api/admin)",
+      "item": [
+        { "name": "Admin Dashboard", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/admin/dashboard", "host": ["{{baseUrl}}"], "path": ["api", "admin", "dashboard"] } } },
+        { "name": "Analytics Summary", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/admin/analytics/summary", "host": ["{{baseUrl}}"], "path": ["api", "admin", "analytics", "summary"] } } },
+        { "name": "User Activity Summary", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/admin/users/activity-summary", "host": ["{{baseUrl}}"], "path": ["api", "admin", "users", "activity-summary"] } } },
+        { "name": "User Page Visits", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/admin/users/{{userId}}/page-visits", "host": ["{{baseUrl}}"], "path": ["api", "admin", "users", "{{userId}}", "page-visits"] } } },
+        { "name": "User Recommendation Visits", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/admin/users/{{userId}}/recommendation-visits", "host": ["{{baseUrl}}"], "path": ["api", "admin", "users", "{{userId}}", "recommendation-visits"] } } },
+        { "name": "Get Contact Email", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/admin/settings/contact-email", "host": ["{{baseUrl}}"], "path": ["api", "admin", "settings", "contact-email"] } } },
+        { "name": "Update Contact Email", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"contact@bastionresearch.in\"\n}" }, "url": { "raw": "{{baseUrl}}/api/admin/settings/contact-email", "host": ["{{baseUrl}}"], "path": ["api", "admin", "settings", "contact-email"] } } },
+        { "name": "Get Admin Settings", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/admin/settings", "host": ["{{baseUrl}}"], "path": ["api", "admin", "settings"] } } },
+        { "name": "Update Admin Settings", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/api/admin/settings", "host": ["{{baseUrl}}"], "path": ["api", "admin", "settings"] } } },
+        { "name": "List Staff Section Edit Access", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/admin/staff/section-edit-access", "host": ["{{baseUrl}}"], "path": ["api", "admin", "staff", "section-edit-access"] } } },
+        { "name": "Set Staff Section Edit Access", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/api/admin/staff/section-edit-access", "host": ["{{baseUrl}}"], "path": ["api", "admin", "staff", "section-edit-access"] } } },
+        { "name": "List Mailchimp Newsletters (Admin)", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/admin/mailchimp/newsletters", "host": ["{{baseUrl}}"], "path": ["api", "admin", "mailchimp", "newsletters"] } } },
+        { "name": "Get Mailchimp Newsletter (Admin)", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/admin/mailchimp/newsletters/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "admin", "mailchimp", "newsletters", "{{id}}"] } } },
+        { "name": "Hide Mailchimp Newsletter", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"hidden\": true\n}" }, "url": { "raw": "{{baseUrl}}/api/admin/mailchimp/newsletters/{{id}}/hide", "host": ["{{baseUrl}}"], "path": ["api", "admin", "mailchimp", "newsletters", "{{id}}", "hide"] } } },
+        { "name": "Admin List Newsletters", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/admin/content/newsletters", "host": ["{{baseUrl}}"], "path": ["api", "admin", "content", "newsletters"] } } },
+        { "name": "Admin Create Newsletter", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/api/admin/content/newsletters", "host": ["{{baseUrl}}"], "path": ["api", "admin", "content", "newsletters"] } } },
+        { "name": "Admin Update Newsletter", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/api/admin/content/newsletters/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "admin", "content", "newsletters", "{{id}}"] } } },
+        { "name": "Admin Delete Newsletter", "request": { "method": "DELETE", "url": { "raw": "{{baseUrl}}/api/admin/content/newsletters/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "admin", "content", "newsletters", "{{id}}"] } } },
+        { "name": "Admin List QnA", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/admin/content/qna", "host": ["{{baseUrl}}"], "path": ["api", "admin", "content", "qna"] } } },
+        { "name": "Admin Answer QnA", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"answer\": \"Answer text\"\n}" }, "url": { "raw": "{{baseUrl}}/api/admin/content/qna/{{id}}/answer", "host": ["{{baseUrl}}"], "path": ["api", "admin", "content", "qna", "{{id}}", "answer"] } } },
+        { "name": "Admin Clear QnA Answer", "request": { "method": "DELETE", "url": { "raw": "{{baseUrl}}/api/admin/content/qna/{{id}}/answer", "host": ["{{baseUrl}}"], "path": ["api", "admin", "content", "qna", "{{id}}", "answer"] } } },
+        { "name": "Admin Delete QnA", "request": { "method": "DELETE", "url": { "raw": "{{baseUrl}}/api/admin/content/qna/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "admin", "content", "qna", "{{id}}"] } } },
+        { "name": "List Webinar Registrations", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/admin/webinar-registrations", "host": ["{{baseUrl}}"], "path": ["api", "admin", "webinar-registrations"] } } },
+        { "name": "Delete Webinar Registration", "request": { "method": "DELETE", "url": { "raw": "{{baseUrl}}/api/admin/webinar-registrations/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "admin", "webinar-registrations", "{{id}}"] } } }
+      ]
+    },
+    {
+      "name": "Membership, Plans & Payments",
+      "item": [
+        { "name": "Get Membership Plans", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": { "raw": "{{baseUrl}}/api/membership-plans", "host": ["{{baseUrl}}"], "path": ["api", "membership-plans"] } } },
+        { "name": "Create Membership Plan (Staff)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/api/membership-plans", "host": ["{{baseUrl}}"], "path": ["api", "membership-plans"] } } },
+        { "name": "Update Membership Plan (Staff)", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/api/membership-plans/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "membership-plans", "{{id}}"] } } },
+        { "name": "Delete Membership Plan (Staff)", "request": { "method": "DELETE", "url": { "raw": "{{baseUrl}}/api/membership-plans/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "membership-plans", "{{id}}"] } } },
+        { "name": "List Subscriptions (Staff)", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/subscriptions", "host": ["{{baseUrl}}"], "path": ["api", "subscriptions"] } } },
+        { "name": "List Payment History (Staff)", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/payment-history", "host": ["{{baseUrl}}"], "path": ["api", "payment-history"] } } },
+        { "name": "Get My Payment History", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/payment-history/me", "host": ["{{baseUrl}}"], "path": ["api", "payment-history", "me"] } } },
+        { "name": "Get Invoice PDF", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/payment-history/{{id}}/invoice-pdf", "host": ["{{baseUrl}}"], "path": ["api", "payment-history", "{{id}}", "invoice-pdf"] } } },
+        { "name": "Delete Payment History (Staff)", "request": { "method": "DELETE", "url": { "raw": "{{baseUrl}}/api/payment-history/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "payment-history", "{{id}}"] } } }
+      ]
+    },
+    {
+      "name": "Cashfree (/api/cashfree)",
+      "item": [
+        { "name": "Verify PAN", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"pan\": \"ABCDE1234F\",\n  \"name\": \"John Doe\"\n}" }, "url": { "raw": "{{baseUrl}}/api/cashfree/verification/pan", "host": ["{{baseUrl}}"], "path": ["api", "cashfree", "verification", "pan"] } } },
+        { "name": "Get PAN Verification Status", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": { "raw": "{{baseUrl}}/api/cashfree/verification/pan/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "cashfree", "verification", "pan", "{{id}}"] } } },
+        { "name": "List Cashfree Plans", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": { "raw": "{{baseUrl}}/api/cashfree/plans", "host": ["{{baseUrl}}"], "path": ["api", "cashfree", "plans"] } } },
+        { "name": "Create Order", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"plan\": 2,\n  \"customer_id\": 1,\n  \"customer_email\": \"user@example.com\",\n  \"customer_phone\": \"9999999999\",\n  \"return_url\": \"http://localhost:5173/payment-status\",\n  \"discount_amount\": 0,\n  \"is_free\": false,\n  \"coupon_code\": \"\"\n}" }, "url": { "raw": "{{baseUrl}}/api/cashfree/orders", "host": ["{{baseUrl}}"], "path": ["api", "cashfree", "orders"] } } },
+        { "name": "Get Order Status", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/cashfree/orders/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "cashfree", "orders", "{{id}}"] } } },
+        { "name": "Get User Subscription", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/cashfree/subscription", "host": ["{{baseUrl}}"], "path": ["api", "cashfree", "subscription"] } } },
+        { "name": "Cashfree Webhook", "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/api/cashfree/webhook", "host": ["{{baseUrl}}"], "path": ["api", "cashfree", "webhook"] } } },
+        { "name": "Test Cashfree Webhook", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": { "raw": "{{baseUrl}}/api/cashfree/webhook", "host": ["{{baseUrl}}"], "path": ["api", "cashfree", "webhook"] } } }
+      ]
+    },
+    {
+      "name": "Coupons (/api/coupons)",
+      "item": [
+        { "name": "List Coupons (Staff)", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/coupons", "host": ["{{baseUrl}}"], "path": ["api", "coupons"] } } },
+        { "name": "Validate Coupon", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": { "raw": "{{baseUrl}}/api/coupons/validate?code=TEST", "host": ["{{baseUrl}}"], "path": ["api", "coupons", "validate"], "query": [{ "key": "code", "value": "TEST" }] } } },
+        { "name": "Create Coupon (Staff)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/api/coupons", "host": ["{{baseUrl}}"], "path": ["api", "coupons"] } } },
+        { "name": "Create Bulk Coupons (Staff)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/api/coupons/bulk", "host": ["{{baseUrl}}"], "path": ["api", "coupons", "bulk"] } } },
+        { "name": "Update Coupon (Staff)", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/api/coupons/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "coupons", "{{id}}"] } } },
+        { "name": "Delete Coupon (Staff)", "request": { "method": "DELETE", "url": { "raw": "{{baseUrl}}/api/coupons/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "coupons", "{{id}}"] } } }
+      ]
+    },
+    {
+      "name": "Digio (/api/digio)",
+      "item": [
+        { "name": "Initiate eSign JSON", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/api/digio/esign/uploadjson", "host": ["{{baseUrl}}"], "path": ["api", "digio", "esign", "uploadjson"] } } },
+        { "name": "Get Document Details", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": { "raw": "{{baseUrl}}/api/digio/esign/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "digio", "esign", "{{id}}"] } } },
+        { "name": "Download Signed Document", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": { "raw": "{{baseUrl}}/api/digio/esign/{{id}}/download", "host": ["{{baseUrl}}"], "path": ["api", "digio", "esign", "{{id}}", "download"] } } },
+        { "name": "Cancel Signature Request", "request": { "auth": { "type": "noauth" }, "method": "POST", "url": { "raw": "{{baseUrl}}/api/digio/esign/{{id}}/cancel", "host": ["{{baseUrl}}"], "path": ["api", "digio", "esign", "{{id}}", "cancel"] } } },
+        { "name": "Digio Webhook", "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/api/digio/webhook", "host": ["{{baseUrl}}"], "path": ["api", "digio", "webhook"] } } },
+        { "name": "Test Digio Webhook", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": { "raw": "{{baseUrl}}/api/digio/webhook", "host": ["{{baseUrl}}"], "path": ["api", "digio", "webhook"] } } }
+      ]
+    },
+    {
+      "name": "Red Flags",
+      "item": [
+        { "name": "List Red Flag Companies", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": { "raw": "{{baseUrl}}/api/red-flags/companies", "host": ["{{baseUrl}}"], "path": ["api", "red-flags", "companies"] } } },
+        { "name": "Create Red Flag Company", "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/api/red-flags/companies", "host": ["{{baseUrl}}"], "path": ["api", "red-flags", "companies"] } } },
+        { "name": "Submit Red Flag Decision", "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/api/red-flags/submissions", "host": ["{{baseUrl}}"], "path": ["api", "red-flags", "submissions"] } } },
+        { "name": "Get Red Flag Company Stats", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": { "raw": "{{baseUrl}}/api/red-flags/companies/{{id}}/stats", "host": ["{{baseUrl}}"], "path": ["api", "red-flags", "companies", "{{id}}", "stats"] } } },
+        { "name": "Admin List Red Flag Companies", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/admin/red-flags/companies", "host": ["{{baseUrl}}"], "path": ["api", "admin", "red-flags", "companies"] } } },
+        { "name": "Admin Create Red Flag Company", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/api/admin/red-flags/companies", "host": ["{{baseUrl}}"], "path": ["api", "admin", "red-flags", "companies"] } } },
+        { "name": "Admin Update Red Flag Company", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/api/admin/red-flags/companies/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "admin", "red-flags", "companies", "{{id}}"] } } },
+        { "name": "Admin Delete Red Flag Company", "request": { "method": "DELETE", "url": { "raw": "{{baseUrl}}/api/admin/red-flags/companies/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "admin", "red-flags", "companies", "{{id}}"] } } },
+        { "name": "Admin Clear Red Flag Submissions", "request": { "method": "DELETE", "url": { "raw": "{{baseUrl}}/api/admin/red-flags/stats/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "admin", "red-flags", "stats", "{{id}}"] } } },
+        { "name": "Admin Get All Red Flag Stats", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/admin/red-flags/stats", "host": ["{{baseUrl}}"], "path": ["api", "admin", "red-flags", "stats"] } } }
+      ]
+    },
+    {
+      "name": "Misc (Files, Jobs, Leads, Mailchimp, QnA, Analytics, Settings)",
+      "item": [
+        { "name": "Upload File", "request": { "method": "POST", "body": { "mode": "formdata", "formdata": [{ "key": "file", "type": "file", "src": "" }] }, "url": { "raw": "{{baseUrl}}/api/files/upload", "host": ["{{baseUrl}}"], "path": ["api", "files", "upload"] } } },
+        { "name": "List Jobs", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": { "raw": "{{baseUrl}}/api/jobs", "host": ["{{baseUrl}}"], "path": ["api", "jobs"] } } },
+        { "name": "Get Job By ID", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": { "raw": "{{baseUrl}}/api/jobs/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "jobs", "{{id}}"] } } },
+        { "name": "Create Job (Staff)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/api/jobs", "host": ["{{baseUrl}}"], "path": ["api", "jobs"] } } },
+        { "name": "Update Job (Staff)", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/api/jobs/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "jobs", "{{id}}"] } } },
+        { "name": "Delete Job (Staff)", "request": { "method": "DELETE", "url": { "raw": "{{baseUrl}}/api/jobs/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "jobs", "{{id}}"] } } },
+        { "name": "List Applications (Staff)", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/applications", "host": ["{{baseUrl}}"], "path": ["api", "applications"] } } },
+        { "name": "Create Application", "request": { "auth": { "type": "noauth" }, "method": "POST", "body": { "mode": "formdata", "formdata": [{ "key": "resume", "type": "file", "src": "" }] }, "url": { "raw": "{{baseUrl}}/api/applications", "host": ["{{baseUrl}}"], "path": ["api", "applications"] } } },
+        { "name": "Update Application (Staff)", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/api/applications/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "applications", "{{id}}"] } } },
+        { "name": "Delete Application (Staff)", "request": { "method": "DELETE", "url": { "raw": "{{baseUrl}}/api/applications/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "applications", "{{id}}"] } } },
+        { "name": "Submit Contact", "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/api/contact", "host": ["{{baseUrl}}"], "path": ["api", "contact"] } } },
+        { "name": "List Leads (Staff)", "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/api/leads", "host": ["{{baseUrl}}"], "path": ["api", "leads"] } } },
+        { "name": "Update Lead (Staff)", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/api/leads/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "leads", "{{id}}"] } } },
+        { "name": "Delete Lead (Staff)", "request": { "method": "DELETE", "url": { "raw": "{{baseUrl}}/api/leads/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "leads", "{{id}}"] } } },
+        { "name": "List Mailchimp Newsletters", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": { "raw": "{{baseUrl}}/api/mailchimp/newsletters", "host": ["{{baseUrl}}"], "path": ["api", "mailchimp", "newsletters"] } } },
+        { "name": "Get Mailchimp Newsletter", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": { "raw": "{{baseUrl}}/api/mailchimp/newsletters/{{id}}", "host": ["{{baseUrl}}"], "path": ["api", "mailchimp", "newsletters", "{{id}}"] } } },
+        { "name": "Subscribe Mailchimp Newsletter", "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"user@example.com\"\n}" }, "url": { "raw": "{{baseUrl}}/api/mailchimp/newsletters/subscribe", "host": ["{{baseUrl}}"], "path": ["api", "mailchimp", "newsletters", "subscribe"] } } },
+        { "name": "List QnA Questions", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": { "raw": "{{baseUrl}}/api/qna", "host": ["{{baseUrl}}"], "path": ["api", "qna"] } } },
+        { "name": "Create QnA Question", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"question\": \"Sample question\"\n}" }, "url": { "raw": "{{baseUrl}}/api/qna", "host": ["{{baseUrl}}"], "path": ["api", "qna"] } } },
+        { "name": "Create Webinar Registration", "request": { "auth": { "type": "noauth" }, "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/api/webinar-registrations", "host": ["{{baseUrl}}"], "path": ["api", "webinar-registrations"] } } },
+        { "name": "Track Page View", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"path\": \"/\"\n}" }, "url": { "raw": "{{baseUrl}}/api/analytics/track", "host": ["{{baseUrl}}"], "path": ["api", "analytics", "track"] } } },
+        { "name": "Get Public Settings", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": { "raw": "{{baseUrl}}/api/settings", "host": ["{{baseUrl}}"], "path": ["api", "settings"] } } },
+        { "name": "Send Subscription WhatsApp Reminder", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/api/subscription/whatsapp-reminder", "host": ["{{baseUrl}}"], "path": ["api", "subscription", "whatsapp-reminder"] } } }
+      ]
+    },
+    {
+      "name": "Public API (/api/public/v1)",
+      "item": [
+        {
+          "name": "Get Public Members",
+          "request": {
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                { "key": "key", "value": "x-api-key", "type": "string" },
+                { "key": "value", "value": "{{publicApiKey}}", "type": "string" },
+                { "key": "in", "value": "header", "type": "string" }
+              ]
+            },
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/public/v1/members", "host": ["{{baseUrl}}"], "path": ["api", "public", "v1", "members"] }
+          }
+        }
+      ]
+    }
+  ]
+}

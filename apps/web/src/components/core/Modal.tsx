@@ -14,6 +14,7 @@ type ModalProps = {
   title?: React.ReactNode;
   description?: React.ReactNode;
   className?: string;
+  onOpenAutoFocus?: (event: Event) => void;
   children?: React.ReactNode;
 };
 
@@ -23,11 +24,15 @@ const Modal: React.FC<ModalProps> = ({
   title,
   description,
   className,
+  onOpenAutoFocus,
   children,
 }) => {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn("bg-white", className)}>
+      <DialogContent
+        className={cn("bg-white", className)}
+        onOpenAutoFocus={onOpenAutoFocus}
+      >
         {(title || description) && (
           <DialogHeader>
             {title && <DialogTitle>{title}</DialogTitle>}

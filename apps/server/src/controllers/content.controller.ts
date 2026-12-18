@@ -1,21 +1,36 @@
-import {protectResearchLinks} from '../services/research-assets.service';
-import {requestAccess} from '../services/premium-access.service';
+import { protectResearchLinks } from '../services/research-assets.service';
+import { requestAccess } from '../services/premium-access.service';
+import { normalizeVideoUrl } from '../services/video-url.service';
+import { getSettingsData } from './settings.controller';
 import { Request, Response } from "express";
 import { supabase } from "../supabase";
 
-const manage=(req:Request)=>(req as any).user?.status==='active' && ['admin','employee'].includes((req as any).user?.role) && (req.query.manage==='true'||req.originalUrl?.startsWith('/api/admin/'));
+const BLOCKED_STATUSES = new Set(["inactive", "suspended", "blocked", "disabled"]);
+
+const manage = (req: Request) => {
+  const user = (req as any).user;
+  const isAllowedStaff =
+    user &&
+    !BLOCKED_STATUSES.has(user.status) &&
+    (user.role === 'admin' || (user.role === 'employee' && user.status === 'active'));
+  return Boolean(
+    isAllowedStaff &&
+      (req.query.manage === 'true' || req.originalUrl?.startsWith('/api/admin/'))
+  );
+};
 
 // Webinars
 export async function createWebinar(req: Request, res: Response) {
   try {
-    const { title, video_url, is_premium, contents } = req.body;
+    const { title, video_url, thumbnail_url, is_premium, contents } = req.body;
     if (!title) return res.status(400).json({ error: "title is required" });
 
     const { data, error } = await supabase
       .from("webinars")
       .insert({
         title,
-        video_url: video_url ?? null,
+        video_url: normalizeVideoUrl(video_url),
+        thumbnail_url: thumbnail_url?.trim() || null,
         is_premium,
         contents: contents ?? null,
       })
@@ -35,9 +50,9 @@ export async function listWebinars(req: Request, res: Response) {
       .select("*")
       .order("created_at", { ascending: false });
     if (error) return res.status(500).json({ error: error.message });
-    if(manage(req))return res.status(200).set('Cache-Control','private, no-store').json(data);
-    const {premium}=await requestAccess(req);
-    return res.status(200).set('Cache-Control','private, no-store').json((data||[]).map(row=>premium||row.is_premium===false?(row.is_premium===false?row:protectResearchLinks(row,'webinars',row.id)):{id:row.id,title:row.title,is_premium:true,created_at:row.created_at,locked:true}));
+    if (manage(req)) return res.status(200).set('Cache-Control', 'private, no-store').json(data);
+    const { premium } = await requestAccess(req);
+    return res.status(200).set('Cache-Control', 'private, no-store').json((data || []).map(row => premium || row.is_premium === false ? (row.is_premium === false ? row : protectResearchLinks(row, 'webinars', row.id)) : { id: row.id, title: row.title, is_premium: true, created_at: row.created_at, locked: true }));
   } catch (e: any) {
     return res.status(500).json({ error: e.message });
   }
@@ -54,7 +69,7 @@ export async function createPodcast(req: Request, res: Response) {
       .insert({
         title,
         contents: contents ?? null,
-        video_url: video_url ?? null,
+        video_url: normalizeVideoUrl(video_url),
       })
       .select("*")
       .single();
@@ -92,9 +107,28 @@ export async function getWebinar(req: Request, res: Response) {
     if (error) return res.status(500).json({ error: error.message });
     if (!data) return res.status(404).json({ error: "Webinar not found" });
 
-    if(manage(req))return res.status(200).set('Cache-Control','private, no-store').json(data);
-    if(data.is_premium!==false && !(await requestAccess(req)).premium)return res.status((req as any).user?403:401).json({message:'An active CORE subscription is required.'});
-    return res.status(200).set('Cache-Control','private, no-store').json(data.is_premium===false?data:protectResearchLinks(data,'webinars',data.id));
+    const settings =
+      data.is_premium !== false ? await getSettingsData().catch(() => ({})) : {};
+    const webinarPassword =
+      data.is_premium !== false && typeof (settings as any)?.webinar_password === "string"
+        ? (settings as any).webinar_password.trim()
+        : "";
+
+    if (manage(req)) {
+      return res
+        .status(200)
+        .set('Cache-Control', 'private, no-store')
+        .json({ ...data, ...(webinarPassword ? { video_password: webinarPassword } : {}) });
+    }
+    if (data.is_premium !== false && !(await requestAccess(req)).premium) return res.status((req as any).user ? 403 : 401).json({ message: 'An active CORE subscription is required.' });
+    const payload =
+      data.is_premium === false
+        ? { ...data }
+        : protectResearchLinks(data, 'webinars', data.id);
+    if (data.is_premium !== false && webinarPassword) {
+      payload.video_password = webinarPassword;
+    }
+    return res.status(200).set('Cache-Control', 'private, no-store').json(payload);
   } catch (e: any) {
     return res.status(500).json({ error: e.message });
   }
@@ -104,7 +138,7 @@ export async function getWebinar(req: Request, res: Response) {
 export async function updateWebinar(req: Request, res: Response) {
   try {
     const { id } = req.params;
-    const { title, video_url, is_premium, contents } = req.body;
+    const { title, video_url, thumbnail_url, is_premium, contents } = req.body;
 
     if (!id) return res.status(400).json({ error: "ID is required" });
     if (!title) return res.status(400).json({ error: "title is required" });
@@ -113,7 +147,8 @@ export async function updateWebinar(req: Request, res: Response) {
       .from("webinars")
       .update({
         title,
-        video_url: video_url ?? null,
+        video_url: normalizeVideoUrl(video_url),
+        thumbnail_url: thumbnail_url?.trim() || null,
         is_premium,
         contents: contents ?? null,
       })
@@ -178,7 +213,7 @@ export async function updatePodcast(req: Request, res: Response) {
       .update({
         title,
         contents: contents ?? null,
-        video_url: video_url ?? null,
+        video_url: normalizeVideoUrl(video_url),
       })
       .eq("id", id)
       .select("*")

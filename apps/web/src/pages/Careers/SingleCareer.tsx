@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useParams } from "react-router-dom";
 import { MapPin, Clock, Home } from "lucide-react";
 import axiosInstance from "@/api/axios";
@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 const SingleCareer = () => {
   const params = useParams();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [careerData, setCareerData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -93,6 +94,9 @@ const SingleCareer = () => {
         coverLetter: "",
         resume: null,
       });
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
     } catch (err: any) {
       console.error(err);
       const errorMessage =
@@ -405,15 +409,15 @@ const SingleCareer = () => {
                   htmlFor="coverLetter"
                   className="block text-sm font-medium text-gray-700 mb-1"
                 >
-                  Cover Letter *
+                  Cover Letter (optional)
                 </label>
                 <textarea
                   id="coverLetter"
                   name="coverLetter"
-                  required
                   rows={6}
                   value={formData.coverLetter}
                   onChange={handleInputChange}
+                  placeholder="Tell us about yourself and why you're interested in this role (optional)..."
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
                 />
               </div>
@@ -426,6 +430,7 @@ const SingleCareer = () => {
                   Upload CV/Resume *
                 </label>
                 <input
+                  ref={fileInputRef}
                   type="file"
                   id="resume"
                   name="resume"

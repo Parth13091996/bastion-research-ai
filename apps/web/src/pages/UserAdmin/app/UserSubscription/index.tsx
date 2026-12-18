@@ -27,7 +27,7 @@ const Subscription = () => {
     data: subscription,
     isLoading: isSubscriptionLoading,
     isError: isSubscriptionError,
-  } = useSubscription() as { data: (SubscriptionData & {can_purchase_core:boolean}) | undefined } & {
+  } = useSubscription() as { data: (SubscriptionData & { can_purchase_core: boolean }) | undefined } & {
     isLoading: boolean;
     isError: boolean;
   };
@@ -56,7 +56,10 @@ const Subscription = () => {
     useState<PanVerificationSummary | null>(null);
 
   const userPan = (user?.pan_card_number || "").toUpperCase();
-  const hasSignedAgreement = user?.status === "agreement_signed";
+  const hasSignedAgreement =
+    user?.status === "agreement_signed" ||
+    user?.status === "active" ||
+    Boolean((user as any)?.agreement_signed_at);
   const hasDigioDocuments = Array.isArray((user as any)?.digio_documents)
     ? (user as any).digio_documents.length > 0
     : false;
@@ -68,9 +71,9 @@ const Subscription = () => {
     agreementSignedAt: undefined,
   });
 
-  
+
   const currentPlanCode =
-  subscription?.subscription?.plan_code || "freemium"
+    subscription?.subscription?.plan_code || "freemium"
   useEffect(() => {
     const loadPlans = async () => {
       setIsPlansLoading(true);
@@ -96,43 +99,41 @@ const Subscription = () => {
   };
 
 
-  const renewalEligible = useMemo(() => {
-    const expiresAt =
-      subscription?.subscription?.expireNextRenewal ||
-      user?.subscription_end_date ||
-      null;
-    if (!expiresAt) return false;
+  const expireNextRenewal =
+    subscription?.subscription?.expireNextRenewal ||
+    user?.subscription_end_date ||
+    null;
 
-    const exp = new Date(expiresAt);
+  const isExpired = useMemo(() => {
+    if (!expireNextRenewal) return false;
+    const exp = new Date(expireNextRenewal);
+    if (isNaN(exp.getTime())) return false;
+    return exp.getTime() < new Date().setHours(0, 0, 0, 0);
+  }, [expireNextRenewal]);
+
+  const renewalEligible = useMemo(() => {
+    if (!expireNextRenewal) return false;
+
+    const exp = new Date(expireNextRenewal);
     if (isNaN(exp.getTime())) return false;
 
     const today = new Date();
     const msLeft = exp.getTime() - today.getTime();
     const daysLeft = Math.ceil(msLeft / (1000 * 60 * 60 * 24));
     return daysLeft <= 30;
-  }, [
-    subscription?.subscription?.expireNextRenewal,
-    user?.subscription_end_date,
-  ]);
+  }, [expireNextRenewal]);
 
   const discountRenewalEligible = useMemo(() => {
-    const expiresAt =
-      subscription?.subscription?.expireNextRenewal ||
-      user?.subscription_end_date ||
-      null;
-    if (!expiresAt) return false;
+    if (!expireNextRenewal) return false;
 
-    const exp = new Date(expiresAt);
+    const exp = new Date(expireNextRenewal);
     if (isNaN(exp.getTime())) return false;
 
     const today = new Date();
     const msLeft = exp.getTime() - today.getTime();
     const daysLeft = Math.ceil(msLeft / (1000 * 60 * 60 * 24));
     return daysLeft <= 7 && daysLeft >= -30;
-  }, [
-    subscription?.subscription?.expireNextRenewal,
-    user?.subscription_end_date,
-  ]);
+  }, [expireNextRenewal]);
 
   const availablePlans = useMemo(() => {
     if (!plans.length) return [];
@@ -141,16 +142,41 @@ const Subscription = () => {
       const isFree = String(plan.amount) === "0" || planCode === "freemium";
       if (isFree) return false;
       const featureKey = getFeatureKey(plan);
-      if (featureKey === "core" && (subscription?.can_purchase_core !== true || currentPlanCode === "core_annual")) {
+
+      // If user's plan is expired, or they already have/had CORE or CORE Annual,
+      // hide the one-time CORE plan so only the Annual plan is shown.
+      const hasOrHadCore =
+        currentPlanCode === "core" ||
+        currentPlanCode === "core_annual" ||
+        user?.membership_plans?.plan_code === "core" ||
+        user?.membership_plans?.plan_code === "core_annual" ||
+        (Array.isArray(user?.membership_plans) &&
+          user?.membership_plans.some(
+            (p: any) =>
+              p?.plan_code === "core" || p?.plan_code === "core_annual"
+          ));
+
+      if (
+        featureKey === "core" &&
+        (isExpired || hasOrHadCore || currentPlanCode === "core_annual")
+      ) {
         return false;
       }
-      
+
       return true;
     });
-  }, [plans, hasSignedAgreement, currentPlanCode, user, subscription?.can_purchase_core]);
+  }, [plans, hasSignedAgreement, currentPlanCode, user, isExpired]);
 
   const startUpgradeFlow = (plan: Plan) => {
     setPendingPlan(plan);
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem("selectedPlan", String(plan.code || plan.plan_id || ""));
+        if (plan.plan_code) {
+          localStorage.setItem("selectedPlanCode", String(plan.plan_code));
+        }
+      } catch { }
+    }
     setUpgradeForm((prev) => ({
       ...prev,
       panCard: userPan,
@@ -234,12 +260,21 @@ const Subscription = () => {
 
       toast.success("PAN verified successfully");
 
+      if (pendingPlan && typeof window !== "undefined") {
+        try {
+          localStorage.setItem("selectedPlan", String(pendingPlan.code || pendingPlan.plan_id || ""));
+          if (pendingPlan.plan_code) {
+            localStorage.setItem("selectedPlanCode", String(pendingPlan.plan_code));
+          }
+        } catch { }
+      }
+
       await updateUser(String(user.id), {
         pan_card_number: pan,
       });
       setUpgradeForm((prev) => ({ ...prev, panCard: pan }));
       await refetchUser();
-      setKycStep(hasDigioDocuments ? "payment" : "agreement");
+      setKycStep("payment");
     } catch (err: any) {
       const message =
         err?.response?.data?.error || err?.message || "Failed to update PAN";
@@ -268,7 +303,7 @@ const Subscription = () => {
 
   const handlePaymentBack = () => {
     setPaymentError(null);
-    setKycStep(hasDigioDocuments ? "kyc" : "agreement");
+    setKycStep("kyc");
   };
 
   const handlePaymentClose = () => {
@@ -304,14 +339,28 @@ const Subscription = () => {
     const isPaidPlan =
       selectedPlan.amount > 0 && selectedPlan.plan_code !== "freemium";
 
-    const upgradingFromFreeToPaid = onFreePlan && isPaidPlan;
-    const shouldRunKycAndAgreementFlow =
-      (upgradingFromFreeToPaid || (isPaidPlan && !hasKyc)) &&
-      !opts?.bypassKyc &&
-      !hasSignedAgreement;
+    if (isPaidPlan) {
+      setPendingPlan(selectedPlan);
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem("selectedPlan", String(selectedPlan.code || selectedPlan.plan_id || ""));
+          if (selectedPlan.plan_code) {
+            localStorage.setItem("selectedPlanCode", String(selectedPlan.plan_code));
+          }
+        } catch { }
+      }
+      setPaymentError(null);
+      setPaymentLoading(false);
+      setKycError(null);
+      setKycSubmitting(false);
 
-    if (shouldRunKycAndAgreementFlow) {
-      startUpgradeFlow(selectedPlan);
+      if (!hasKyc && !opts?.bypassKyc) {
+        startUpgradeFlow(selectedPlan);
+        return;
+      }
+
+      setKycStep("payment");
+      setKycModalOpen(true);
       return;
     }
 
@@ -323,6 +372,7 @@ const Subscription = () => {
           customer_id: String(user.id),
           customer_email: user.email,
           customer_phone: user.phone,
+          return_url: `${window.location.origin}/payment/success?order_id={order_id}`,
           // Let the server compose return_url with order_id for reconciliation
           source: "subscription",
           discount_amount:
@@ -386,6 +436,7 @@ const Subscription = () => {
           hasAnyPlan={hasAnyPlan}
           onFreePlan={onFreePlan}
           currentPlanCode={currentPlanCode}
+          isExpired={isExpired}
         />
 
         {/* Plans Grid */}
@@ -398,6 +449,8 @@ const Subscription = () => {
           discountRenewalEligible={discountRenewalEligible}
           checkingOut={checkingOut}
           handleSubscribe={handleSubscribe}
+          isExpired={isExpired}
+          currentPlanCode={currentPlanCode}
         />
       </div>
 
@@ -415,6 +468,11 @@ const Subscription = () => {
               : undefined
         }
         className={kycStep === "kyc" ? "sm:max-w-lg" : "sm:max-w-3xl"}
+        onOpenAutoFocus={(e) => {
+          if (kycStep === "payment" && window.innerWidth < 768) {
+            e.preventDefault();
+          }
+        }}
       >
         {kycStep === "kyc" ? (
           <KycStep
@@ -459,9 +517,13 @@ const Subscription = () => {
               city: user?.city || "",
               pinCode: user?.pin_code || "",
               company: user?.company || "",
-              panCard: upgradeForm.panCard,
-              panVerification: kycVerification,
-              agreeToTerms: upgradeForm.agreeToTerms,
+              panCard: upgradeForm.panCard || userPan,
+              panVerification:
+                kycVerification ||
+                (PAN_REGEX.test(upgradeForm.panCard || userPan)
+                  ? { valid: true }
+                  : null),
+              agreeToTerms: true,
               selectedPlan: pendingPlan?.code || "",
               role: user?.role,
             }}

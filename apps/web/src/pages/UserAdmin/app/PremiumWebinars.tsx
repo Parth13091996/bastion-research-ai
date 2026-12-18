@@ -11,6 +11,7 @@ import { AppRoutes } from "@/routes/app-routes";
 import { useAuth } from "@/contexts/AuthContext";
 import { format } from "date-fns";
 import { useSubscription } from "@/hooks/use-subscription";
+import { getVideoThumbnailUrl } from "@/utils";
 
 const COLORS = {
   red: "#C00000",
@@ -81,7 +82,7 @@ export default function PremiumWebinarsPage() {
     // Wait for auth and subscription to load before checking
     if (!isLoading && !isSubscriptionLoading) {
       // If not logged in or not premium, redirect to subscription/upgrade page
-      if (!user || !subscription || !subscription.is_premium) {
+      if (!user || !subscription || (!subscription.is_premium && !isAdmin)) {
         toast.error(
           "Premium access required. Redirecting to subscription page."
         );
@@ -105,6 +106,10 @@ export default function PremiumWebinarsPage() {
           >
             Premium Webinars
           </h1>
+          <p className="text-gray-600 max-w-2xl">
+            Premium webinars for subscribers. Access detailed sessions and
+            exclusive content.
+          </p>
         </div>
 
         {/* Search */}
@@ -128,25 +133,12 @@ export default function PremiumWebinarsPage() {
           {currentWebinars.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
               {currentWebinars.map((webinar) => {
-                let videoId = "";
-                if (webinar.video_url) {
-                  try {
-                    const url = new URL(webinar.video_url);
-                    videoId = url.pathname.split("/").at(-1) || "";
-                  } catch (error) {
-                    console.warn(
-                      `Invalid video URL for webinar ${webinar.id}: ${webinar.video_url}`
-                    );
-                    videoId = "";
-                  }
-                }
                 const link = AppRoutes.singlePremiumWebinar.replace(
                   ":id",
                   webinar.id
                 );
-                const thumbnailSrc = videoId
-                  ? `https://img.youtube.com/vi/${videoId}/sddefault.jpg`
-                  : "/placeholder.svg"; // Use placeholder if no valid videoId
+                const thumbnailSrc =
+                  webinar.thumbnail_url || getVideoThumbnailUrl(webinar.video_url);
 
                 return (
                   <Link
@@ -158,6 +150,9 @@ export default function PremiumWebinarsPage() {
                       <img
                         src={thumbnailSrc}
                         alt={webinar.title}
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).src = "/placeholder.svg";
+                        }}
                         className="w-full h-full object-cover transition-transform duration-300"
                       />
                       <span className="absolute top-3 right-3 bg-yellow-500 text-xs text-white px-2 py-0.5 rounded-full font-semibold">
@@ -293,11 +288,10 @@ export default function PremiumWebinarsPage() {
                     <button
                       key={page}
                       onClick={() => handlePageChange(page as number)}
-                      className={`px-4 py-2 rounded-lg font-medium transition-all ${
-                        isActive
+                      className={`px-4 py-2 rounded-lg font-medium transition-all ${isActive
                           ? "text-white shadow-md"
                           : "text-gray-700 hover:bg-gray-100 border border-gray-300"
-                      }`}
+                        }`}
                       style={{
                         backgroundColor: isActive ? COLORS.red : COLORS.white,
                       }}
