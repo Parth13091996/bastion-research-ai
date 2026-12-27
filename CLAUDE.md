@@ -30,3 +30,11 @@
 - `Parth_Changes` was created from the code that is live as of 19 Dec 2026 (commit `1d1a4e7`, same as `prod_01_dec_26`).
 - Build the frontend with the production API origin set:
   `cd apps/web && VITE_API_BASE_URL=https://dev-api.bastionresearch.in pnpm build`
+
+## Changes to carry over after reconciling live code
+
+The code on `Parth_Changes` and the code actually deployed (website and API) have not yet been reconciled, and the developer-dwebbox fixes from 12–18 Dec 2026 are not on this branch. Once that reconciliation is done, re-apply or carry over every change below onto the reconciled code, and check it against the release notes entry of the same date in `RELEASE_NOTES.md`:
+
+- 2026-12-27 – WhatsApp welcome message for new free members (AiSensy), commit `7fb2268`. Backend only, plus migration `migrations/2026-12-27_free_member_whatsapp.sql`.
+
+Add every new change made after 27 Dec 2026 to this list until reconciliation is done.
