@@ -4,6 +4,105 @@ Newest release first. Each push to `Parth_Changes` adds an entry at the top, usi
 
 ---
 
+## 2026-12-30 – Subscription expiry emails: client reminder fixes and admin expiry lists
+
+**Summary**
+- Client renewal reminder emails (CORE only) now include a **Renew now** link and the **renewal amount**. A failed email is recorded as failed and retried.
+- New admin emails to `subscription@bastionresearch.in`: CORE subscriptions expiring this month (on the 1st), this week (on Mondays) and today (daily). All at 9 AM India time.
+
+**What changed and why**
+- **Client reminders.** Still sent at 7 days before, on the expiry day, 7 days after and 15 days after expiry, to CORE members only. Research Ally members get none, as before. The WhatsApp messages are unchanged.
+  - **Renewal link:** a "Renew now" button and link to `/user/app/account/subscription` (the page with the Renew button). Previously the email only linked to the homepage.
+  - **Renewal amount:** worked out with the same server code as checkout (`checkoutAmount`), before any coupon.
+    - CORE Annual members in the renewal window (7 days before to 30 days after expiry) see ₹15,000.
+    - Members of the one-time 3-month CORE offer see the CORE Annual price, the plan they must renew to.
+    - If the amount can't be worked out, the line is left out.
+  - **Failed emails:** previously a failed email, or a missing email sender, was swallowed and the reminder log said `email_sent = true`. Now the failure is recorded (`email_sent = false` with the error) and the email alone is retried on the next 15-minute run that day. The WhatsApp message is not sent again.
+- **Admin expiry lists**, to `subscription@bastionresearch.in`, from 9:00 AM India time:
+  - **1st of each month:** CORE subscriptions expiring that calendar month.
+  - **Every Monday:** CORE subscriptions expiring Monday to Sunday.
+  - **Every day:** CORE subscriptions expiring today. Only sent when there are any.
+  - Monthly and weekly are sent even when empty ("No CORE subscriptions expire…").
+  - Each lists name, email, phone, plan, expiry date and renewal amount.
+  - Each report is recorded in `subscription_report_logs`, so restarts never send it twice. A failed send is retried every 15 minutes.
+- **Old monthly summary replaced.** It never actually sent: its "1st of the month" check used UTC while the day's run starts at India midnight.
+- **Website: return after login.** A member who opens a member page while logged out (e.g. the renewal link) is returned to that page after logging in, instead of the dashboard. Only `/user/app/…` paths are accepted.
+
+**Files and areas affected**
+- `apps/server/src/services/emailNotification.service.ts`: client renewal email (link, amount, throws on failure)
+- `apps/server/src/services/renewal-quote.service.ts` (new): renewal amount using checkout pricing
+- `apps/server/src/controllers/subscription-whatsapp.controller.ts`: passes the amount, records email failures
+- `apps/server/src/automations/adminExpiryReports.ts` (new): admin monthly, weekly and daily lists
+- `apps/server/src/automations/subscriptionReminder.scheduler.ts`: runs the admin lists; old monthly summary call removed; `plan_id` selected for reminders
+- `apps/web/src/components/UserAdminRoute.tsx`, `apps/web/src/pages/Login/index.tsx`: return to the requested page after login
+- `apps/server/tests/subscription-expiry-emails.test.mjs` (new)
+- `migrations/2026-12-30_subscription_report_logs.sql` (new)
+
+**Database migration:** new table `public.subscription_report_logs`; existing tables are not changed. Run it **before** deploying the backend. Also saved as `migrations/2026-12-30_subscription_report_logs.sql`.
+
+```sql
+-- 2026-12-30 – Admin subscription expiry emails (monthly / weekly / daily)
+--
+-- Adds public.subscription_report_logs: one row per admin report per period, so each
+-- report is sent once even if the server restarts. No change to existing tables or data.
+--
+-- Safe to run more than once. Run in the Supabase SQL editor of the production project
+-- BEFORE deploying the backend that uses it.
+
+begin;
+
+create table if not exists public.subscription_report_logs (
+  id           uuid primary key default gen_random_uuid(),
+  report_type  text not null check (report_type in ('monthly', 'weekly', 'daily')),
+  period_key   text not null,          -- monthly: YYYY-MM, weekly: Monday's date, daily: the date
+  recipient    text not null,
+  status       text not null default 'sending'
+               check (status in ('sending', 'sent', 'skipped_empty')),
+  entry_count  integer,
+  sent_at      timestamptz,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+  constraint subscription_report_logs_type_period_key unique (report_type, period_key)
+);
+
+-- Only the server (service role key) reads or writes this table.
+alter table public.subscription_report_logs enable row level security;
+
+commit;
+```
+
+Rollback:
+
+```sql
+drop table if exists public.subscription_report_logs;
+```
+
+**Environment variables / keys** (backend `.env` on the VPS; no secret values here)
+- `SUBSCRIPTION_EXPIRY_REPORT_EMAIL` (new, optional): recipient of the admin lists. Default `subscription@bastionresearch.in`.
+- `MONTHLY_SUBSCRIPTION_EXPIRY_REPORT_EMAIL` (existing): if set and the new one is not, it is used for all three admin lists. If it is set on the VPS, check it is `subscription@bastionresearch.in`.
+- Unchanged and still required:
+  - SMTP settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`)
+  - `FRONTEND_URL` (used for the renewal link)
+  - the scheduler: `ENABLE_REMINDER_SCHEDULER` unset or `true` in production, and `ENABLE_SUBSCRIPTION_REPORTS` not `false`
+
+**How to test**
+- From `apps/server`, these pass:
+  - `node tests/subscription-expiry-emails.test.mjs`
+  - `node_modules/.bin/tsc --noEmit -p .`
+  - the other server tests, except `tests/premium-access.test.mjs`, which already fails on unchanged `prod_01_dec_26`
+- `cd apps/web && VITE_API_BASE_URL=https://dev-api.bastionresearch.in pnpm build` succeeds.
+- After deploying:
+  1. Next 9 AM India time: check `select * from subscription_report_logs order by created_at desc;` and the `subscription@bastionresearch.in` inbox.
+  2. Client reminders: `select reminder_type, subscription_end_date, whatsapp_sent, email_sent, email_result from subscription_reminder_logs order by created_at desc limit 20;`. Failed emails now show `email_sent = false` with the error.
+  3. Log out, open `https://bastionresearch.in/user/app/account/subscription`, log in: you should land on the subscription page.
+
+**Deployment**
+1. Run the SQL migration in the production Supabase project.
+2. Deploy the backend from `Parth_Changes` and restart it.
+3. Rebuild the website with `VITE_API_BASE_URL=https://dev-api.bastionresearch.in pnpm build` and upload `apps/web/dist` to `public_html` (for the return-after-login fix).
+
+---
+
 ## 2026-12-30 – Re-applied: WhatsApp welcome message for new free members (AiSensy)
 
 **Summary**

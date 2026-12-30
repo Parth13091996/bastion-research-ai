@@ -2,6 +2,7 @@ import { Response } from 'express'
 import { AuthRequest } from '../middleware/auth.middleware'
 import { sendAiSensyCampaign } from '../services/aisensy.service'
 import { sendSubscriptionRenewalReminderEmail } from '../services/emailNotification.service'
+import { formatInr, getRenewalQuote } from '../services/renewal-quote.service'
 import { supabase } from '../supabase'
 
 import { reminderDayDifference } from '../utils/reminder-date'
@@ -21,6 +22,7 @@ export type ReminderUserRow = {
   last_name?: string | null
   phone?: string | null
   subscription_end_date?: string | null
+  plan_id?: number | string | null
   membership_plans?: {
     plan_name?: string | null
   } | null
@@ -111,9 +113,12 @@ export const sendReminderForUser = async (
     }
     if (user.email && !emailSent) {
       try {
+        const quote = await getRenewalQuote({ id: String(user.id), plan_id: user.plan_id, subscription_end_date: subscriptionEndDate })
         await sendSubscriptionRenewalReminderEmail({
           to: user.email, firstName: user.first_name || undefined,
-          planName: user.membership_plans?.plan_name || undefined, subscriptionEndDate, reminderType
+          planName: user.membership_plans?.plan_name || undefined, subscriptionEndDate, reminderType,
+          renewalPlanName: quote?.planName ?? null,
+          renewalAmountLabel: quote ? formatInr(quote.amount) : null,
         })
         emailSent = true
       } catch (error: any) {
@@ -156,6 +161,7 @@ export const sendSubscriptionWhatsappReminder = async (
         last_name,
         phone,
         subscription_end_date,
+        plan_id,
         membership_plans (
           plan_name
         )

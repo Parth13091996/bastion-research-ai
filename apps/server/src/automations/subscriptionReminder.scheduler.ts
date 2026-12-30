@@ -11,6 +11,7 @@ import {
   SubscriptionReminderType,
 } from '../controllers/subscription-whatsapp.controller'
 import { syncExpiredPremiumUserToMailchimp } from '../services/mailchimpAudience.service'
+import { runAdminExpiryReports } from './adminExpiryReports'
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000
 const MONTHLY_SUMMARY_RECIPIENT =
@@ -63,6 +64,7 @@ export const runSubscriptionExpiryReminder = async () => {
           username,
           phone,
           subscription_end_date,
+          plan_id,
           membership_plans (
             plan_name
           )
@@ -139,11 +141,6 @@ const getUtcMonthWindow = (reference: Date) => {
     }),
   }
 }
-
-const getMonthKey = (reference: Date) =>
-  `${reference.getUTCFullYear()}-${reference.getUTCMonth()}`
-
-let lastMonthlySummaryMonthKey: string | null = null
 
 export const runMonthlySubscriptionExpirySummary = async (
   referenceDate: Date = new Date()
@@ -325,6 +322,9 @@ export const startSubscriptionExpiryReminderJob = () => {
       reminderJobRunning = false
     }
     if (process.env.ENABLE_SUBSCRIPTION_REPORTS === 'false') return
+    // Admin expiry lists (monthly / weekly / daily) from 9 AM India time; each
+    // is sent once per period and retried on the next run if sending fails.
+    await runAdminExpiryReports(now)
     const today = reminderDate(now)
     if (lastRunDay === today) {
       return
@@ -333,12 +333,8 @@ export const startSubscriptionExpiryReminderJob = () => {
     await runExpiredPremiumMailchimpSync(now)
     // await runSubscriptionExpiryReminder() // early it was handle without if block
     await runDropOffSummary(now)
-
-    const monthKey = getMonthKey(now)
-    if (now.getUTCDate() === 1 && lastMonthlySummaryMonthKey !== monthKey) {
-      lastMonthlySummaryMonthKey = monthKey
-      await runMonthlySubscriptionExpirySummary(now)
-    }
+    // The old monthly summary (runMonthlySubscriptionExpirySummary) is replaced by
+    // runAdminExpiryReports above.
   }
 
   execute().catch((error) => {

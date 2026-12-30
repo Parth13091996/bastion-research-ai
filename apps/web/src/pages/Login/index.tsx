@@ -2,7 +2,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useMutation } from "@tanstack/react-query";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -42,6 +42,14 @@ type LoginFormValues = {
 
 const Login = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  // Page to return to after login. Only member-area paths are allowed, so the
+  // parameter cannot send anyone to another site.
+  const nextParam = searchParams.get("next") || "";
+  const afterLoginPath =
+    nextParam.startsWith("/user/app/") && !nextParam.startsWith("//")
+      ? nextParam
+      : "/user/app/dashboard";
   const { user, login, isAuthenticated, isLoading } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [useOtp, setUseOtp] = useState(false);
@@ -79,8 +87,8 @@ const Login = () => {
           setIsSignUpOpen(true);
         }, 100);
       } else {
-        toast.success("Login successful! Redirecting to dashboard...");
-        navigate("/user/app/dashboard", { replace: true });
+        toast.success("Login successful! Redirecting...");
+        navigate(afterLoginPath, { replace: true });
       }
     },
     onError(error: any) {
@@ -131,11 +139,11 @@ const Login = () => {
     }
 
     if (!isLoading && isAuthenticated) {
-      navigate("/user/app/dashboard", {
+      navigate(afterLoginPath, {
         replace: true,
       });
     }
-  }, [isAuthenticated, isLoading, navigate, user, isStillOnboarding]);
+  }, [isAuthenticated, isLoading, navigate, user, isStillOnboarding, afterLoginPath]);
 
   if (isLoading) {
     return (
@@ -153,7 +161,7 @@ const Login = () => {
       <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-red-50 flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-red-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Redirecting to dashboard...</p>
+          <p className="text-gray-600">Redirecting...</p>
         </div>
       </div>
     );

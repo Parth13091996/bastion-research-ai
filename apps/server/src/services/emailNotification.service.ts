@@ -35,6 +35,10 @@ interface SubscriptionReminderPayload {
 }
 
 interface SubscriptionRenewalReminderPayload extends SubscriptionReminderPayload {
+  /** Plan the member renews to, when it differs from their current plan (e.g. CORE Annual). */
+  renewalPlanName?: string | null;
+  /** Amount the website charges to renew, already formatted (e.g. "₹15,000"). */
+  renewalAmountLabel?: string | null;
   reminderType:
     | "one_week_before"
     | "expiry_day"
@@ -212,30 +216,46 @@ const renewalReminderCopyByType: Record<
   },
 };
 
-export const sendSubscriptionRenewalReminderEmail = async (
-  payload: SubscriptionRenewalReminderPayload
-): Promise<void> => {
-  const sender = getSenderEmail();
-  if (!sender) {
-    console.warn(
-      "SMTP sender is not configured; skipping subscription renewal reminder email."
-    );
-    return;
-  }
+export const RENEWAL_PAGE_PATH = "/user/app/account/subscription";
 
+/**
+ * Builds the renewal reminder email. Pure: no sending, so it can be tested and previewed.
+ */
+export const buildSubscriptionRenewalReminderEmail = (
+  payload: SubscriptionRenewalReminderPayload,
+  appUrl: string = getAppUrl()
+) => {
   const copy = renewalReminderCopyByType[payload.reminderType];
   const friendlyName = payload.firstName?.trim() || "there";
   const planLabel = payload.planName?.trim() || "your Bastion Research membership";
   const endDateLabel =
     formatDateForEmail(payload.subscriptionEndDate) || "your expiry date";
-  const appUrl = getAppUrl();
+  const renewUrl = `${appUrl}${RENEWAL_PAGE_PATH}`;
+  const renewalPlan = payload.renewalPlanName?.trim();
+  const showRenewalPlan = !!renewalPlan && renewalPlan !== payload.planName?.trim();
+  const amountLabel = payload.renewalAmountLabel?.trim();
+  const amountText = amountLabel
+    ? `Renewal amount: ${amountLabel}${showRenewalPlan ? ` (${renewalPlan})` : ""}`
+    : "";
 
-  const emailOptions: EmailOptions = {
-    to: payload.to,
-    from: sender,
-    subject: copy.subject,
-    text: `Hi ${friendlyName},\n\n${copy.intro}\n\nPlan: ${planLabel}\nExpiry date: ${endDateLabel}\n\nVisit ${appUrl} to renew or manage your membership.\n\nIf you already renewed, you can safely ignore this message.\n\nBest regards,\nBastion Research Team`,
-    html: `
+  const text = [
+    `Hi ${friendlyName},`,
+    "",
+    copy.intro,
+    "",
+    `Plan: ${planLabel}`,
+    `Expiry date: ${endDateLabel}`,
+    ...(amountText ? [amountText] : []),
+    "",
+    `Renew here: ${renewUrl}`,
+    "",
+    "If you already renewed, you can safely ignore this message.",
+    "",
+    "Best regards,",
+    "Bastion Research Team",
+  ].join("\n");
+
+  const html = `
       <div style="font-family: 'Segoe UI', Arial, sans-serif; background: #f8fafc; padding: 32px 16px;">
         <div style="max-width: 640px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.15);">
           <div style="background: linear-gradient(135deg, #00213e, #0f172a); color: #fff; padding: 26px;">
@@ -245,21 +265,35 @@ export const sendSubscriptionRenewalReminderEmail = async (
           <div style="padding: 26px; color: #0f172a; font-size: 15px; line-height: 1.7;">
             <p>Hi ${friendlyName},</p>
             <p>${copy.intro}</p>
+            ${amountLabel ? `<p style="margin: 18px 0; padding: 14px 16px; background: #f1f5f9; border-radius: 8px;">Renewal amount: <strong style="font-size: 18px;">${amountLabel}</strong>${showRenewalPlan ? `<br/><span style="font-size: 13px; color: #475569;">Plan on renewal: ${renewalPlan}</span>` : ""}</p>` : ""}
             <p><strong>${copy.cta}</strong></p>
-            <p>Visit <a href="${appUrl}" style="color: #1d4ed8;">${appUrl}</a> to renew or manage your membership.</p>
+            <p style="margin: 22px 0;">
+              <a href="${renewUrl}" style="display: inline-block; background: #00213e; color: #ffffff; text-decoration: none; font-weight: 600; padding: 12px 26px; border-radius: 8px;">Renew now</a>
+            </p>
+            <p style="font-size: 13px; color: #475569;">Or open this link: <a href="${renewUrl}" style="color: #1d4ed8;">${renewUrl}</a></p>
             <p>If you already renewed, you can safely ignore this message.</p>
             <p style="margin: 24px 0 0;">Warm regards,<br/>The Bastion Research Team</p>
           </div>
         </div>
       </div>
-    `,
-  };
+    `;
 
-  try {
-    await sendEmail(emailOptions);
-  } catch (error) {
-    console.error("Failed to send subscription renewal reminder", error);
+  return { subject: copy.subject, text, html };
+};
+
+/**
+ * Sends the renewal reminder. Throws when the email cannot be sent (including when
+ * no SMTP sender is configured), so the caller records it as failed and retries.
+ */
+export const sendSubscriptionRenewalReminderEmail = async (
+  payload: SubscriptionRenewalReminderPayload
+): Promise<void> => {
+  const sender = getSenderEmail();
+  if (!sender) {
+    throw new Error("SMTP sender is not configured; renewal reminder email not sent.");
   }
+  const { subject, text, html } = buildSubscriptionRenewalReminderEmail(payload);
+  await sendEmail({ to: payload.to, from: sender, subject, text, html });
 };
 
 interface DropOffSummaryEntry {
