@@ -4,6 +4,34 @@ Newest release first. Each push to `Parth_Changes` adds an entry at the top, usi
 
 ---
 
+## 2026-12-30 – Aligned `Parth_Changes` with the deployed code (`prod_01_dec_26`)
+
+**Summary**
+All code on `Parth_Changes` is now identical to `prod_01_dec_26` (commit `2b8a02f`), the code deployed on the website and API. Only `CLAUDE.md` and `RELEASE_NOTES.md` differ.
+
+**What changed and why**
+- The branch now matches the live code exactly before any new work. A file-by-file comparison with `prod_01_dec_26` shows no difference apart from the two document files.
+- Brought in from `prod_01_dec_26` (Abhi3110200, 21 Dec 2026): `apps/server/src/services/core-checkout.service.ts`. The CORE introductory checkout now runs only when `CORE_INTRO_RESERVATIONS_VERIFIED=true`.
+- Removed for now: the WhatsApp welcome message for new free members (27 Dec entry below). It is still in the branch history (commit `7fb2268`) and will be re-applied separately, with approval.
+- History was not rewritten and nothing was force-pushed.
+
+**Files and areas affected**
+- `apps/server/src/services/core-checkout.service.ts` (now as on prod)
+- Back to the prod versions: `apps/server/src/controllers/auth.controller.ts`, `apps/server/src/index.ts`, `apps/server/.env.example`
+- Removed: `apps/server/src/services/free-member-whatsapp.service.ts`, `apps/server/tests/free-member-whatsapp.test.mjs`, `migrations/2026-12-27_free_member_whatsapp.sql`
+- `CLAUDE.md`: re-apply list updated
+
+**Database migration:** None. The WhatsApp migration was never run in production, so there is nothing to undo.
+
+**Environment variables / keys:** None new. `CORE_INTRO_RESERVATIONS_VERIFIED` is already read by the deployed code.
+
+**How to test**
+- `git diff origin/prod_01_dec_26 origin/Parth_Changes --stat` lists only `CLAUDE.md` and `RELEASE_NOTES.md`.
+
+**Deployment:** None. This branch now matches what is already deployed.
+
+---
+
 ## 2026-12-27 – WhatsApp welcome message for new free members (AiSensy)
 
 **Summary**

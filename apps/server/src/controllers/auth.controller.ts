@@ -20,7 +20,6 @@ import {
   startOnboardingDropOffSession,
 } from "../automations/onboardingDropOff.scheduler";
 import { syncOnboardedUserToMailchimp } from "../services/mailchimpAudience.service";
-import { queueFreeMemberWhatsapp } from "../services/free-member-whatsapp.service";
 type OnboardingUserData = {
   email: string;
   phone: string;
@@ -199,9 +198,6 @@ export const signIn = async (req: Request, res: Response) => {
           .from("users")
           .update({ plan_id: 1, status: "active", role: "free_subscriber" })
           .eq("id", user.id);
-        // First conversion of an abandoned paid signup to free: queue the
-        // WhatsApp welcome (happens once; later logins never reach here).
-        void queueFreeMemberWhatsapp(user.id, (user as any).phone);
       } catch (e) {
         console.error("Failed to onboard unpaid user to free plan in DB:", e);
       }
@@ -782,16 +778,6 @@ export const onboardUser = async (req: Request, res: Response) => {
       // ignore schema errors as optional
     }
 
-    // First-time free registration: queue the WhatsApp welcome message (sent later,
-    // never blocks signup). Resumed signups only reach here from onboarded/pending.
-    if (
-      status === "free" &&
-      baseUpdate.role === "free_subscriber" &&
-      baseUpdate.status === "active"
-    ) {
-      void queueFreeMemberWhatsapp(userId, effectivePhone);
-    }
-
     const planNameValue = planDetails?.plan_name;
     let welcomePlanName: string | undefined = undefined;
     if (typeof planNameValue === "string") {
@@ -1010,23 +996,6 @@ export const zeroAmountAccountCreation = async (
       console.error("Failed to compute subscription dates for zero-amount flow", e);
     }
 
-    // For the free-member WhatsApp message: only a first-time free activation
-    // counts, so note whether the member was already an active free member.
-    let wasActiveFreeMember = true;
-    if (roleAfterActivation === "free_subscriber") {
-      try {
-        const { data: before } = await supabase
-          .from("users")
-          .select("status, role")
-          .eq("id", user_id)
-          .maybeSingle();
-        wasActiveFreeMember =
-          (before as any)?.status === "active" && (before as any)?.role === "free_subscriber";
-      } catch {
-        wasActiveFreeMember = true; // unknown: do not queue
-      }
-    }
-
     try {
       const userUpdate: any = {
         plan_id,
@@ -1087,10 +1056,6 @@ export const zeroAmountAccountCreation = async (
         } catch (e: any) {
           console.error("Failed to increment coupon usage:", e);
         }
-      }
-
-      if (roleAfterActivation === "free_subscriber" && !wasActiveFreeMember) {
-        void queueFreeMemberWhatsapp(user_id, (data as any)?.phone);
       }
 
       void sendWelcomeEmailForUser(user_id);
@@ -1255,9 +1220,6 @@ export const getUserSession = async (req: Request, res: Response) => {
           .from("users")
           .update({ plan_id: 1, status: "active", role: "free_subscriber" })
           .eq("id", user.id);
-        // First conversion of an abandoned paid signup to free: queue the
-        // WhatsApp welcome (happens once; later logins never reach here).
-        void queueFreeMemberWhatsapp(user.id, (user as any).phone);
         const { data: freePlan } = await supabase
           .from("membership_plans")
           .select("plan_code, plan_id, plan_name, duration_months, price_amount")

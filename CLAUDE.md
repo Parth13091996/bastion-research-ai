@@ -27,14 +27,14 @@
 
 - Pushing or merging does not deploy anything: the website and API are deployed by hand. Still, never deploy, upload files to Hostinger, or change the VPS without the owner's explicit approval.
 - Live frontend: `bastionresearch.in` (Hostinger, `domains/bastionresearch.in/public_html`). Live API: `dev-api.bastionresearch.in` (Hostinger VPS).
-- `Parth_Changes` was created from the code that is live as of 19 Dec 2026 (commit `1d1a4e7`, same as `prod_01_dec_26`).
+- On 30 Dec 2026 all code on `Parth_Changes` was aligned 100% with `prod_01_dec_26` (commit `2b8a02f`, the deployed code). Only `CLAUDE.md` and `RELEASE_NOTES.md` differ.
 - Build the frontend with the production API origin set:
   `cd apps/web && VITE_API_BASE_URL=https://dev-api.bastionresearch.in pnpm build`
 
-## Changes to carry over after reconciling live code
+## Changes to re-apply on top of the aligned code
 
-The code on `Parth_Changes` and the code actually deployed (website and API) have not yet been reconciled, and the developer-dwebbox fixes from 12–18 Dec 2026 are not on this branch. Once that reconciliation is done, re-apply or carry over every change below onto the reconciled code, and check it against the release notes entry of the same date in `RELEASE_NOTES.md`:
+`Parth_Changes` was aligned with the deployed code (`prod_01_dec_26`, commit `2b8a02f`) on 30 Dec 2026. Changes made before that were removed by the alignment and must be re-applied one at a time, each with the owner's approval, its own release notes and a push approval:
 
-- 2026-12-27 – WhatsApp welcome message for new free members (AiSensy), commit `7fb2268`. Backend only, plus migration `migrations/2026-12-27_free_member_whatsapp.sql`.
+- [ ] 2026-12-27 – WhatsApp welcome message for new free members (AiSensy). Original commit `7fb2268` (still in the branch history). Backend only, plus migration `migrations/2026-12-27_free_member_whatsapp.sql`.
 
-Add every new change made after 27 Dec 2026 to this list until reconciliation is done.
+Tick each item when it has been re-applied and pushed.

@@ -23,7 +23,6 @@ import recommendationRoutes from './routes/recommendation.routes'
 import settingsRoutes from './routes/settings.routes'
 import scratchPadRoutes from './routes/scratchpad.routes'
 import { startSubscriptionExpiryReminderJob } from './automations/subscriptionReminder.scheduler'
-import { startFreeMemberWhatsappJob } from './services/free-member-whatsapp.service'
 import webinarRegistrationsRoutes from './routes/webinar-registrations.routes'
 import redFlagsRoutes from './routes/red-flags.routes'
 import staffRoutes from './routes/staff.routes'
@@ -209,6 +208,5 @@ app.listen(port, host, () => {
 })
 
 startSubscriptionExpiryReminderJob()
-startFreeMemberWhatsappJob()
 
 export default app
