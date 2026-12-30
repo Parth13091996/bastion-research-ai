@@ -35,6 +35,6 @@
 
 `Parth_Changes` was aligned with the deployed code (`prod_01_dec_26`, commit `2b8a02f`) on 30 Dec 2026. Changes made before that were removed by the alignment and must be re-applied one at a time, each with the owner's approval, its own release notes and a push approval:
 
-- [ ] 2026-12-27 – WhatsApp welcome message for new free members (AiSensy). Original commit `7fb2268` (still in the branch history). Backend only, plus migration `migrations/2026-12-27_free_member_whatsapp.sql`.
+- [x] 2026-12-27 – WhatsApp welcome message for new free members (AiSensy). Original commit `7fb2268` (still in the branch history). Re-applied on 30 Dec 2026. Backend only, plus migration `migrations/2026-12-27_free_member_whatsapp.sql`.
 
 Tick each item when it has been re-applied and pushed.

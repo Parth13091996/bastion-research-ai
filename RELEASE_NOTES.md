@@ -4,6 +4,126 @@ Newest release first. Each push to `Parth_Changes` adds an entry at the top, usi
 
 ---
 
+## 2026-12-30 – Re-applied: WhatsApp welcome message for new free members (AiSensy)
+
+**Summary**
+Re-adds the WhatsApp welcome message (first released 27 Dec, see that entry below) on top of the code aligned with `prod_01_dec_26`. The code is the same as commit `7fb2268`, and it is **switched off** until the server settings below are set.
+
+**What changed and why**
+- New free members get the AiSensy campaign "Free Member Registration Support" (template `new_member_registration_support`, tag "Bastion Free Members") 30 minutes after they first become free members:
+  - choosing the free plan at signup
+  - the first ₹0 freemium checkout
+  - the first login after an abandoned paid signup
+- At send time it checks again:
+  - still an active free member
+  - account created on or after the start date
+  - valid mobile number
+- One message per member ever, guaranteed by the database.
+- Brief outages are retried after 1, 5, 15 and 60 minutes. Invalid numbers and opted-out contacts are not retried. Timeouts are marked for review and never resent automatically.
+- Accepting the Terms counts as consent. Registration can never be blocked by a WhatsApp problem.
+- Checked against the aligned code: applies cleanly, including alongside the 21 Dec checkout fix.
+
+**Files and areas affected**
+- `apps/server/src/services/free-member-whatsapp.service.ts` (new)
+- `apps/server/src/controllers/auth.controller.ts`: queue calls at free signup, ₹0 checkout and the two login conversion points
+- `apps/server/src/index.ts`: starts the sender
+- `apps/server/.env.example`: new settings
+- `apps/server/tests/free-member-whatsapp.test.mjs` (new)
+- `migrations/2026-12-27_free_member_whatsapp.sql` (new)
+- Frontend, payment and webinar automations: not affected
+
+**Database migration:** new table `public.whatsapp_message_jobs`; existing tables are not changed. Run it before deploying the backend.
+
+```sql
+-- 2026-12-27 – Free member WhatsApp welcome message (AiSensy)
+--
+-- Adds public.whatsapp_message_jobs: one persistent send record per member per campaign
+-- (the unique (user_id, campaign_key) rule guarantees one message per member).
+-- No change to existing tables or data.
+--
+-- Safe to run more than once. Run in the Supabase SQL editor of the production project
+-- BEFORE deploying the backend that uses it.
+
+begin;
+
+-- Send records. user_id takes the same type as users.id (uuid or bigint), detected here.
+do $$
+declare
+  user_id_type text;
+begin
+  select format_type(a.atttypid, a.atttypmod)
+    into user_id_type
+    from pg_attribute a
+   where a.attrelid = 'public.users'::regclass
+     and a.attname = 'id'
+     and not a.attisdropped;
+
+  execute format($sql$
+    create table if not exists public.whatsapp_message_jobs (
+      id                     uuid primary key default gen_random_uuid(),
+      user_id                %s not null references public.users(id) on delete cascade,
+      campaign_key           text not null,
+      status                 text not null default 'queued'
+                             check (status in ('queued', 'processing', 'retry', 'submitted',
+                                               'skipped', 'failed', 'needs_review',
+                                               'delivered', 'read')),
+      scheduled_at           timestamptz not null,
+      next_attempt_at        timestamptz not null,
+      attempts               integer not null default 0,
+      destination            text,
+      skip_reason            text,
+      last_error             text,
+      aisensy_message_id     text,
+      aisensy_response       jsonb,
+      locked_at              timestamptz,
+      submitted_at           timestamptz,
+      created_at             timestamptz not null default now(),
+      updated_at             timestamptz not null default now(),
+      constraint whatsapp_message_jobs_user_campaign_key unique (user_id, campaign_key)
+    )
+  $sql$, user_id_type);
+end
+$$;
+
+create index if not exists whatsapp_message_jobs_due_idx
+  on public.whatsapp_message_jobs (status, next_attempt_at);
+
+-- Only the server (service role key) reads or writes this table.
+alter table public.whatsapp_message_jobs enable row level security;
+
+commit;
+```
+
+Rollback:
+
+```sql
+drop table if exists public.whatsapp_message_jobs;
+```
+
+**Environment variables / keys** (backend `.env` on the VPS; no secret values here)
+- `AISENSY_API_KEY`: already exists, reused. Do not regenerate it.
+- `FREE_MEMBER_WHATSAPP_ENABLED` (new): `true` to turn the feature on.
+- `FREE_MEMBER_WHATSAPP_START_DATE` (new, required when on): go-live date. Accounts created earlier are never messaged.
+- `FREE_MEMBER_WHATSAPP_TEST_NUMBERS` (new, optional): while set, only these numbers are queued.
+- `FREE_MEMBER_WHATSAPP_DELAY_MINUTES` (new, optional): default 30.
+
+**How to test**
+- From `apps/server`, all of these pass:
+  - `node tests/free-member-whatsapp.test.mjs`
+  - `node_modules/.bin/tsc --noEmit -p .`
+  - `tests/reminders.test.mjs`
+  - `tests/portfolio-dashboard.test.mjs`
+- `tests/premium-access.test.mjs` also fails on unchanged `prod_01_dec_26`, so the failure is unrelated to this change.
+- Live test on the designated number: follow the "How to test" steps in the 27 Dec entry below.
+
+**Deployment**
+1. Run the SQL migration in the production Supabase project.
+2. Deploy the backend from `Parth_Changes` and restart it. Without the new settings the feature stays off.
+3. Add the test settings, verify, then switch on for everyone.
+4. Frontend: no rebuild needed.
+
+---
+
 ## 2026-12-30 – Aligned `Parth_Changes` with the deployed code (`prod_01_dec_26`)
 
 **Summary**
